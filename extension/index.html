@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MikanDash</title>
+    <link rel="icon" href="assets/icon32.png" />
+    <link rel="preload" href="assets/pirata-one.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="time">
+        <img src="assets/icon48.png" width="34" height="34" alt="MikanDash" /><time
+          id="clock"
+        ></time>
+      </div>
+      <nav>
+        <button id="all" aria-label="All sites">
+          <i data-icon="grid"></i><span>All sites</span>
+        </button>
+        <button id="birth" aria-label="Birthdays">
+          <i data-icon="cake"></i><span id="upcoming"></span>
+        </button>
+        <button id="settings" aria-label="Settings">
+          <i data-icon="settings"></i><span>Settings</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section id="launcher" aria-label="Launcher">
+        <h1>
+          <img src="assets/vine.svg" alt="" /><span id="title"></span
+          ><img src="assets/vine.svg" alt="" />
+        </h1>
+        <form id="search" role="search" autocomplete="off">
+          <i data-icon="search"></i>
+          <input id="query" type="search" maxlength="2048" required />
+          <button class="primary" aria-label="Go"><i data-icon="arrow"></i></button>
+        </form>
+        <nav id="modes" aria-label="Search mode">
+          <button data-mode="web"><i data-icon="globe"></i>Web<kbd>Q</kbd></button>
+          <button data-mode="sites"><i data-icon="grid"></i>Sites<kbd>W</kbd></button>
+          <button data-mode="todo"><i data-icon="check"></i>Todo<kbd>E</kbd></button>
+        </nav>
+        <div id="links"></div>
+        <nav id="folders" aria-label="Folders"></nav>
+        <button id="addLink"><i data-icon="plus"></i>Add shortcut</button>
+      </section>
+
+      <aside aria-label="Notebook">
+        <div class="rings"></div>
+        <nav id="pages" aria-label="Notebook pages">
+          <button data-page="tasks" aria-pressed="true"><i data-icon="list"></i>Todo</button>
+          <button data-page="notes" aria-pressed="false"><i data-icon="pen"></i>Notes</button>
+        </nav>
+        <div class="paper">
+          <div class="ribbon"><i data-icon="bow"></i></div>
+          <div class="date"><span id="weekday"></span><b id="day"></b><span id="month"></span></div>
+          <section id="tasks">
+            <div class="progress">
+              <progress value="0" max="1" aria-label="Completion"></progress
+              ><span id="count"></span>
+            </div>
+            <ul id="taskList"></ul>
+            <div id="empty"><img src="assets/bunny.svg" alt="" />Nothing to do. Nice.</div>
+            <form id="addTask" autocomplete="off">
+              <button aria-label="Add todo"><i data-icon="plus"></i></button>
+              <input
+                id="task"
+                maxlength="300"
+                placeholder="Add a todo…"
+                aria-label="New todo"
+                required
+              />
+            </form>
+            <button id="clear">Clear done</button>
+          </section>
+          <section id="notes" hidden>
+            <textarea
+              id="memo"
+              aria-label="Notes"
+              placeholder="Jot something down…"
+              maxlength="50000"
+            ></textarea>
+            <small id="saved" role="status"></small>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="library" aria-labelledby="libTitle">
+      <h2 id="libTitle">All sites</h2>
+      <input
+        type="search"
+        id="filter"
+        aria-label="Filter sites"
+        placeholder="Filter by name, website or folder…"
+        autofocus
+      />
+      <div class="row wrap" id="groups"></div>
+      <ul id="results"></ul>
+      <button id="more">Show more</button>
+      <button class="primary" id="newSite"><i data-icon="plus"></i>Add shortcut</button>
+    </dialog>
+    <dialog id="shortcut" aria-labelledby="linkTitle">
+      <h2 id="linkTitle">Add shortcut</h2>
+      <form id="linkForm" autocomplete="off">
+        <label
+          >Name<input id="linkName" maxlength="60" placeholder="Shortcut name" required autofocus
+        /></label>
+        <label>Address<input id="url" maxlength="4096" placeholder="example.com" required /></label>
+        <label
+          >Folder<input
+            id="folder"
+            maxlength="40"
+            list="folderNames"
+            placeholder="Leave empty to pin to home"
+        /></label>
+        <datalist id="folderNames"></datalist>
+        <div class="row">
+          <button type="button" class="danger" id="removeLink">Delete</button
+          ><button class="primary right">Save shortcut</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="birthdays" aria-labelledby="bTitle">
+      <h2 id="bTitle">Birthdays</h2>
+      <ul id="dates"></ul>
+      <form id="birthdayForm" autocomplete="off">
+        <div class="row">
+          <label>Name<input id="person" maxlength="60" required autofocus /></label>
+          <label>Month<input id="mm" type="number" min="1" max="12" required /></label>
+          <label>Day<input id="dd" type="number" min="1" max="31" required /></label>
+        </div>
+        <div class="row">
+          <button type="button" id="cancelEdit">Cancel edit</button
+          ><button class="primary right" id="saveDay">Add birthday</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="options" aria-labelledby="optionsTitle">
+      <h2 id="optionsTitle">Settings</h2>
+      <form id="preferences">
+        <div class="pair">
+          <label>Dashboard title<input name="title" maxlength="32" required /></label>
+          <label>Theme<select name="theme"></select></label>
+        </div>
+        <label>Web search<select name="engine"></select></label>
+        <label id="custom"
+          >Search URL<input
+            name="template"
+            maxlength="2048"
+            placeholder="https://example.com/search?q={q}"
+        /></label>
+        <div class="pair">
+          <label><input type="checkbox" name="newTab" />Open in new tab</label>
+          <label><input type="checkbox" name="keys" />Keyboard shortcuts</label>
+          <label><input type="checkbox" name="pattern" />Wallpaper pattern</label>
+          <label><input type="checkbox" name="clock24" />24-hour time</label>
+          <label><input type="checkbox" name="notebook" />Show notebook</label>
+        </div>
+        <div class="row"><button class="primary right">Save settings</button></div>
+      </form>
+      <section id="bookmarkSettings">
+        <hr />
+        <div class="row">
+          <strong>Browser bookmarks</strong><button class="right" id="connect"></button>
+        </div>
+        <small
+          >Include bookmarks in Sites and All sites. MikanDash only reads them. Access changes
+          immediately.</small
+        >
+      </section>
+      <hr />
+      <strong>Local data</strong>
+      <small
+        >Back up settings, shortcuts, todos, notes and birthdays as JSON. Restoring replaces this
+        profile’s dashboard.</small
+      >
+      <div class="row">
+        <button id="backup">Export backup</button><button id="restore">Restore backup</button
+        ><input type="file" id="file" accept=".json" hidden />
+      </div>
+      <details>
+        <summary>Keyboard shortcuts</summary>
+        <p>
+          With focus on the page, press Q or / for Web, W for Sites or E for Todo. Press 1–9 to open
+          a visible shortcut. Shift+Enter opens a search in a new tab. Esc clears the search or
+          closes a dialog.
+        </p>
+      </details>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

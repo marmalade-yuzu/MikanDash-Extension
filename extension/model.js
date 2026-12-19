@@ -1,0 +1,151 @@
+export const engines = {
+  Google: 'https://www.google.com/search?q={q}',
+  Bing: 'https://www.bing.com/search?q={q}',
+  DuckDuckGo: 'https://duckduckgo.com/?q={q}',
+  Brave: 'https://search.brave.com/search?q={q}',
+  Baidu: 'https://www.baidu.com/s?wd={q}',
+}
+export const themes = ['Plum', 'Midnight', 'Forest', 'Rose']
+export const defaults = {
+  title: 'MikanDash',
+  theme: 'Plum',
+  engine: 'Google',
+  template: '',
+  newTab: false,
+  keys: true,
+  pattern: true,
+  clock24: true,
+  notebook: true,
+}
+
+export function initial() {
+  const sites = [
+    ['YouTube', 'youtube.com'],
+    ['GitHub', 'github.com'],
+    ['Reddit', 'reddit.com'],
+    ['Wikipedia', 'wikipedia.org'],
+    ['Gmail', 'mail.google.com'],
+    ['Drive', 'drive.google.com'],
+    ['Calendar', 'calendar.google.com'],
+    ['Maps', 'maps.google.com'],
+    ['Docs', 'docs.google.com', 'Work'],
+    ['Outlook', 'outlook.live.com', 'Work'],
+    ['Translate', 'translate.google.com', 'Tools'],
+    ['Speedtest', 'speedtest.net', 'Tools'],
+  ]
+  return {
+    version: 1,
+    settings: { ...defaults },
+    tasks: [],
+    notes: '',
+    birthdays: [],
+    links: sites.map(([name, host, folder = ''], i) => ({
+      id: 'starter-' + i,
+      name,
+      url: 'https://' + host + '/',
+      folder,
+    })),
+  }
+}
+
+function check(condition, message = 'Invalid MikanDash backup.') {
+  if (!condition) throw new Error(message)
+}
+
+export function siteURL(value) {
+  const input = value.trim()
+  const explicit = /^[a-z][\w+.-]*:/i.test(input) && !/^[\w.-]+:\d+(?:[/?#]|$)/.test(input)
+  const url = URL.parse(explicit ? input : 'https://' + input)
+  check(
+    input &&
+      url &&
+      ['http:', 'https:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      url.href.length <= 4096,
+    'Enter an HTTP or HTTPS address without login details.',
+  )
+  return url.href
+}
+
+export function searchURL({ engine, template }, text) {
+  const pattern = engine === 'Custom' ? template : engines[engine]
+  check(
+    typeof pattern === 'string' && /^https?:\/\/[^/?#]+[/?#].*\{q\}/i.test(pattern),
+    'Use a full search URL with {q} in the path or query.',
+  )
+  siteURL(pattern.replaceAll('{q}', 'test'))
+  return new URL(pattern.replaceAll('{q}', encodeURIComponent(text))).href
+}
+
+export function daysUntil({ month, day }, today = new Date()) {
+  // Calendar days, independent of daylight saving. Leap day is observed on Feb 28.
+  const year = today.getFullYear()
+  const start = Date.UTC(year, today.getMonth(), today.getDate())
+  const occurrence = (y) => Math.min(Date.UTC(y, month - 1, day), Date.UTC(y, month, 0))
+  const next = occurrence(year)
+  return ((next < start ? occurrence(year + 1) : next) - start) / 86400000
+}
+
+export function validDay(month, day) {
+  return (
+    Number.isInteger(month) &&
+    Number.isInteger(day) &&
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= new Date(2000, month, 0).getDate()
+  )
+}
+
+export function validate(data) {
+  check(data?.version === 1 && data.settings)
+  const s = data.settings
+  const string = (v, max, empty = false) =>
+    typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0)
+  check(string(s.title, 32) && themes.includes(s.theme) && string(s.template, 2048, true))
+  for (const key of Object.keys(defaults)) check(typeof s[key] === typeof defaults[key])
+  searchURL(s, 'test')
+  check(string(data.notes, 50000, true))
+  for (const list of [data.links, data.tasks, data.birthdays]) {
+    check(
+      Array.isArray(list) &&
+        list.length <= 2000 &&
+        new Set(list.map((item) => item.id)).size === list.length,
+    )
+    for (const item of list) check(string(item.id, 80))
+  }
+  for (const item of data.links) {
+    check(string(item.name, 60) && string(item.folder, 40, true) && string(item.url, 4096))
+    item.url = siteURL(item.url)
+  }
+  for (const item of data.tasks) check(string(item.text, 300) && typeof item.done === 'boolean')
+  for (const item of data.birthdays)
+    check(
+      string(item.name, 60) && validDay(item.month, item.day),
+      'Check the birthday month and day.',
+    )
+  return data
+}
+
+export function flattenBookmarks(tree, folder = '') {
+  return tree.flatMap((node) => {
+    if (node.children)
+      return flattenBookmarks(node.children, [folder, node.title].filter(Boolean).join(' / '))
+    if (!/^https?:\/\//i.test(node.url)) return []
+    try {
+      const url = siteURL(node.url)
+      return [{ name: node.title || new URL(url).hostname, url, folder, bookmark: true }]
+    } catch {
+      return []
+    }
+  })
+}
+
+export function matching(links, query) {
+  const terms = query.toLowerCase().trim().split(/\s+/)
+  return links.filter((link) => {
+    const label = [link.name, new URL(link.url).hostname, link.folder].join(' ').toLowerCase()
+    return terms.every((term) => label.includes(term))
+  })
+}
