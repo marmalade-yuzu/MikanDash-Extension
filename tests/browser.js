@@ -18,6 +18,14 @@ const ctx = await chromium.launchPersistentContext('', {
   viewport: { width: 1366, height: 820 },
 })
 const errors = []
+async function launcherLayout(page) {
+  return page.evaluate(() =>
+    ['#search', '#links', '#folders', '#addLink', 'aside'].map((selector) => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+      return [x, y, width, height]
+    }),
+  )
+}
 async function dashboard() {
   const p = await ctx.newPage()
   p.setDefaultTimeout(5000)
@@ -39,6 +47,14 @@ try {
   const wait = (s) => page.waitForSelector(s)
   const key = (k) => page.keyboard.press(k)
   assert.equal(await page.title(), 'MikanDash')
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN')
+  const fonts = await page.evaluate(() =>
+    Array.from(document.fonts, (font) => [font.family.replaceAll('"', ''), font.status]),
+  )
+  assert(fonts.some(([family, status]) => family === 'Mikan SC' && status === 'loaded'))
+  assert.equal(await page.locator('#links a').count(), 12)
+  assert(await page.isHidden('#tilePager'))
+  assert.deepEqual(await page.locator('#folders button').allTextContents(), ['全部', '未分组'])
   assert.equal(
     await page.evaluate(() => chrome.permissions.contains({ permissions: ['bookmarks'] })),
     false,
@@ -51,6 +67,15 @@ try {
       'Overflow ' + width,
     )
     if (width === 390) {
+      await page.waitForSelector('#nextTiles:enabled')
+      assert.equal(await page.locator('#links a').count(), 6)
+      await click('#nextTiles')
+      assert.equal(await page.textContent('#tilePage'), '2 / 2')
+      assert.equal(
+        await page.locator('#links a').first().getAttribute('href'),
+        'https://calendar.google.com/',
+      )
+      await click('#prevTiles')
       await page.locator('#task').scrollIntoViewIfNeeded()
       await page.screenshot({ path: 'dist/narrow.png' })
       await page.evaluate(() => scrollTo(0, 0))
@@ -63,30 +88,70 @@ try {
   await fill('#folder', 'Test')
   await click('#linkForm .primary')
   await wait('#links a[href="https://example.org/a"]')
-  await click('#folders [aria-label="Home"]')
+  const smallGroup = await launcherLayout(page)
+  const singleTile = await page.locator('#links a').first().boundingBox()
+  await click('#folders [aria-label="全部"]')
+  assert.deepEqual(await launcherLayout(page), smallGroup)
+  assert.deepEqual(await page.locator('#links a').first().boundingBox(), singleTile)
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
+  await key('d')
+  assert.equal(await page.textContent('#tilePage'), '2 / 2')
+  await key('a')
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
+  await click('#query')
+  await key('d')
+  await key('a')
+  assert.equal(await page.inputValue('#query'), 'da')
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
+  await key('Escape')
+  await key('ArrowRight')
+  assert.equal(await page.locator('#links a').count(), 1)
+  assert.equal(await page.locator('#links a').first().getAttribute('href'), 'https://example.org/a')
+  assert.deepEqual(await launcherLayout(page), smallGroup)
+  await click('#folders [aria-label="未分组"]')
+  assert(await page.isHidden('#tilePager'))
+  assert.deepEqual(await launcherLayout(page), smallGroup)
+  await click('#folders [aria-label="全部"]')
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
   await click('#all')
-  await click('#results [aria-label="Move YouTube down"]')
+  await key('d')
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
+  await fill('#filter', '')
+  await click('#results [aria-label="下移 YouTube"]')
   await wait('#results li:first-child a[title^=GitHub]')
   await fill('#filter', 'test example')
   assert.equal(await page.locator('#results li').count(), 1)
-  await click('#results button[aria-label="Edit Example"]')
+  await click('#results button[aria-label="编辑 Example"]')
   await fill('#linkName', 'Updated')
   await click('#linkForm .primary')
   await wait('#results a[title^=Updated]')
+  await click('#editSites')
+  await click('#newSite')
+  await fill('#linkName', '新网站')
+  await fill('#url', 'example.org/another')
+  await fill('#folder', '常用')
+  await click('#saveAnother')
+  await page.waitForFunction(() => document.querySelector('#linkName').value === '')
+  assert.equal(await page.inputValue('#folder'), '常用')
+  await fill('#linkName', '第二个网站')
+  await fill('#url', 'example.org/more')
+  await click('#linkForm .primary')
+  await wait('#links a[href="https://example.org/more"]')
+  assert.equal(await page.locator('#links a').count(), 2)
   await key('Escape')
   await click('#launcher h1')
   await key('e')
   await fill('#query', 'Draft')
   await key('Enter')
   await click('#taskList button[aria-label=Draft]')
-  await fill('#taskList input[aria-label="Edit todo"]', 'Done soon')
+  await fill('#taskList input[aria-label="编辑待办"]', 'Done soon')
   await key('Enter')
   await click('#taskList [type=checkbox]')
   await click('#clear')
   await wait('#empty')
   await click('[data-page=notes]')
   await fill('#memo', 'Local only')
-  await page.waitForFunction(() => document.querySelector('#saved').textContent === 'Saved locally')
+  await page.waitForFunction(() => document.querySelector('#saved').textContent === '已保存到本地')
   await click('#birth')
   await fill('#person', 'Friend')
   await fill('#mm', '2')
@@ -98,9 +163,18 @@ try {
   await page.screenshot({ path: 'dist/settings.png' })
   await fill('[name=title]', 'TestDash')
   await page.selectOption('[name=theme]', 'Forest')
+  await page.uncheck('[name=keys]')
   await page.selectOption('[name=engine]', 'DuckDuckGo')
   await click('#preferences .primary')
   await wait('body[data-theme=Forest]')
+  await click('#folders [aria-label="全部"]')
+  await key('d')
+  assert.equal(await page.textContent('#tilePage'), '1 / 2')
+  assert(await page.isHidden('#nextTiles kbd'))
+  await click('#settings')
+  await page.check('[name=keys]')
+  await click('#preferences .primary')
+  await wait('#nextTiles kbd')
   await page.reload()
   await wait('#links a')
   assert.equal(await page.title(), 'TestDash')
@@ -114,6 +188,10 @@ try {
     }),
   )
   for (const p of [page, second]) await p.waitForSelector('#taskList li:nth-child(2)')
+  await second.route('https://example.org/a', (route) => route.fulfill({ body: 'Page 2' }))
+  await second.click('#nextTiles')
+  await second.keyboard.press('1')
+  await second.waitForURL('https://example.org/a')
   await second.close()
   await click('#settings')
   const [download] = await Promise.all([page.waitForEvent('download'), click('#backup')])
@@ -164,20 +242,207 @@ try {
   const page = await session.newPage()
   page.setDefaultTimeout(5000)
   await page.goto('chrome://newtab/')
-  await page.waitForSelector('#links a')
-  await page.evaluate(() =>
-    chrome.bookmarks.create({ title: 'Fixture', url: 'https://example.com/fixture' }),
+  await page.waitForSelector('#bookmarkStatus')
+  assert.equal(await page.locator('#links a[href="https://github.com/"]').count(), 0)
+  const fixture = await page.evaluate(async () => {
+    const loose = await chrome.bookmarks.create({
+      title: 'Fixture',
+      url: 'https://example.com/fixture',
+    })
+    const folder = await chrome.bookmarks.create({ title: 'Reading' })
+    for (let i = 0; i < 65; i++)
+      await chrome.bookmarks.create({
+        parentId: folder.id,
+        title: 'Article ' + i,
+        url: 'https://example.org/' + i,
+      })
+    return { loose, folder }
+  })
+  const browserItems = () =>
+    page.evaluate(async () => (await chrome.bookmarks.search('Article')).length)
+  const getNode = (id) => page.evaluate(async (id) => (await chrome.bookmarks.get(id))[0], id)
+  // Edge may provision region-specific favorites after the first tab opens.
+  const count = (n) =>
+    page.waitForFunction(
+      (n) => document.querySelectorAll('#links a[href^="https://example."]').length === n,
+      n,
+    )
+  await page.waitForFunction(() => document.querySelector('#tilePage').textContent === '1 / 6')
+  assert.equal(await page.locator('#importBookmarks').count(), 0)
+  const other = await session.newPage()
+  await other.goto('chrome://newtab/')
+  await other.waitForSelector('#links a[title^=Fixture]')
+  await other.click('#folders [aria-label=未分组]')
+  await page.bringToFront()
+  const allLayout = await launcherLayout(page)
+  await page.click('#folders [aria-label=Reading]')
+  await count(12)
+  await page.keyboard.press('Shift+D')
+  assert.equal(await page.textContent('#tilePage'), '2 / 6')
+  await page.keyboard.press('Shift+A')
+  assert.equal(await page.textContent('#tilePage'), '1 / 6')
+  const articles = []
+  for (let i = 1; i <= 6; i++) {
+    assert.equal(await page.textContent('#tilePage'), i + ' / 6')
+    articles.push(
+      ...(await page.locator('#links a').evaluateAll((links) => links.map((a) => a.href))),
+    )
+    if (i < 6) await page.click('#nextTiles')
+  }
+  assert.deepEqual(
+    articles,
+    Array.from({ length: 65 }, (_, i) => 'https://example.org/' + i),
+  )
+  assert(await page.isDisabled('#nextTiles'))
+  assert.deepEqual(await launcherLayout(page), allLayout)
+  await page.click('#folders [aria-label=未分组]')
+  await count(1)
+  assert.deepEqual(await launcherLayout(page), allLayout)
+  await page.click('#links [aria-label="编辑 Fixture"]')
+  await other.evaluate((id) => chrome.bookmarks.update(id, { title: 'Updated' }), fixture.loose.id)
+  await page.fill('#linkName', 'Stale')
+  await page.click('#saveLink')
+  await page.waitForSelector('#shortcut #notice')
+  assert.match(await page.textContent('#notice'), /已在别处更改/)
+  assert.equal((await getNode(fixture.loose.id)).title, 'Updated')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#links a[title^=Updated]')
+  await page.evaluate(
+    ({ loose, folder }) => chrome.bookmarks.move(loose.id, { parentId: folder.id }),
+    fixture,
+  )
+  await count(0)
+  assert.deepEqual(await launcherLayout(page), allLayout)
+  await page.click('#folders [aria-label=Reading]')
+  await count(12)
+  for (let i = 0; i < 5; i++) await page.click('#nextTiles')
+  await count(6)
+  await page.click('#links [aria-label="编辑 Updated"]')
+  await page.fill('#linkName', 'Changed')
+  await page.fill('#url', 'example.com/changed')
+  await page.selectOption('#parentFolder', fixture.loose.parentId)
+  await page.click('#saveLink')
+  await page.waitForSelector('#links a[title^=Changed]')
+  const changed = await getNode(fixture.loose.id)
+  assert.equal(changed.title, 'Changed')
+  assert.equal(changed.url, 'https://example.com/changed')
+  assert.equal(changed.parentId, fixture.loose.parentId)
+  await other.bringToFront()
+  await other.waitForSelector('#links a[title^=Changed]')
+  await other.close()
+  await page.click('#addLink')
+  await page.fill('#linkName', 'New bookmark')
+  await page.fill('#url', 'example.net')
+  await page.fill('#newFolder', '资料')
+  await page.click('#saveLink')
+  await page.waitForSelector('#folders [aria-label=资料]')
+  const added = await page.evaluate(
+    async () => (await chrome.bookmarks.search({ title: 'New bookmark' }))[0],
+  )
+  assert.equal((await getNode(added.parentId)).title, '资料')
+  await page.click('#links [aria-label="编辑 New bookmark"]')
+  page.once('dialog', (d) => d.accept())
+  await page.click('#removeLink')
+  await count(0)
+  assert.equal(
+    await page.evaluate(
+      async () => (await chrome.bookmarks.search({ title: 'New bookmark' })).length,
+    ),
+    0,
+  )
+  await page.click('#folders [aria-label=Reading]')
+  for (let i = 0; i < 5; i++) await page.click('#nextTiles')
+  await count(5)
+  await page.click('#all')
+  await page.selectOption('#folderFilter', { label: 'Reading' })
+  await page.click('#results [aria-label="下移 Article 0"]')
+  await page.waitForFunction(() =>
+    document.querySelector('#results a').title.startsWith('Article 1 '),
+  )
+  const first = await page.evaluate(
+    async (id) => (await chrome.bookmarks.getChildren(id))[0],
+    fixture.folder.id,
+  )
+  assert.equal(first.title, 'Article 1')
+  await page.click('#results [aria-label="上移 Article 0"]')
+  await page.waitForFunction(() =>
+    document.querySelector('#results a').title.startsWith('Article 0 '),
+  )
+  await page.click('#editSites')
+  assert.equal(await page.locator('#results label').count(), 60)
+  await page.check('#selectAll')
+  await page.click('#more')
+  assert.equal(await page.locator('#results :checked').count(), 65)
+  await page.uncheck('#results li:last-child input')
+  assert(await page.locator('#selectAll').evaluate((box) => box.indeterminate))
+  await page.setViewportSize({ width: 320, height: 710 })
+  assert(await page.locator('#library').evaluate((node) => node.scrollWidth <= node.clientWidth))
+  page.once('dialog', async (d) => {
+    assert.match(d.message(), /浏览器/)
+    await d.dismiss()
+  })
+  await page.click('#deleteSelected')
+  assert.equal(await browserItems(), 65)
+  page.once('dialog', (d) => d.accept())
+  await page.click('#deleteSelected')
+  await page.waitForFunction(() => document.querySelectorAll('#results label').length === 1)
+  assert.equal(await browserItems(), 1)
+  await count(1)
+  assert.equal(await page.textContent('#tilePage'), '1 / 1')
+  assert(await page.isHidden('#tilePager'))
+  await page.evaluate((id) => chrome.bookmarks.update(id, { title: 'Moved' }), fixture.folder.id)
+  await page.waitForSelector('#folders [aria-label=Moved]', { state: 'attached' })
+  await page.evaluate((id) => chrome.bookmarks.remove(id), fixture.loose.id)
+  await page.selectOption('#folderFilter', { label: '全部' })
+  await page.waitForFunction(
+    () => !document.querySelector('#results').textContent.includes('Changed'),
   )
   await page.reload()
-  await page.click('#folders [aria-label=Bookmarks]')
-  await page.click('#results [aria-label="Pin Fixture"]')
-  await page.click('#linkForm .primary')
-  await page.waitForSelector('#links a[title^=Fixture]')
+  await count(1)
   assert.equal(
-    await page.evaluate(async () => (await chrome.bookmarks.search({ title: 'Fixture' })).length),
-    1,
+    await page.locator('#links a[href^="https://example."]').getAttribute('href'),
+    'https://example.org/64',
   )
-  console.log('Read and pin from browser bookmarks passed')
+  assert.deepEqual(await page.evaluate(() => chrome.storage.local.get(null)), {})
+  await page.fill('#task', 'Local task')
+  await page.press('#task', 'Enter')
+  await page.waitForSelector('#taskList li')
+  const stored = await page.evaluate(
+    async () => (await chrome.storage.local.get('dashboard')).dashboard,
+  )
+  assert.equal(stored.links.length, 12)
+  assert(stored.links.every((link) => link.id.startsWith('starter-')))
+  await count(1)
+  // The fixture's mandatory grant can't be revoked. Simulate only the permission
+  // boundary to exercise switching views without changing either collection.
+  await page.evaluate(() => {
+    let granted = true
+    chrome.permissions.contains = async () => granted
+    chrome.permissions.remove = async () => {
+      granted = false
+      return true
+    }
+    chrome.permissions.request = async () => {
+      granted = true
+      return true
+    }
+  })
+  await page.click('#settings')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.click('#connect')
+  await page.waitForSelector('#links a[title^=GitHub]', { state: 'attached' })
+  assert.equal(await page.locator('#links a').count(), 12)
+  assert.equal(await browserItems(), 1)
+  await page.click('#connect')
+  await count(1)
+  assert.equal(await page.locator('#links a[title^=GitHub]').count(), 0)
+  assert.deepEqual(
+    await page.evaluate(async () => (await chrome.storage.local.get('dashboard')).dashboard),
+    stored,
+  )
+  console.log(
+    'Live browser bookmark changes, direct edits, folders, reordering and confirmed deletion passed',
+  )
 } finally {
   await session.close()
   rmSync(granted, { recursive: true, force: true })

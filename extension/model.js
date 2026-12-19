@@ -28,28 +28,45 @@ export function initial() {
     ['Drive', 'drive.google.com'],
     ['Calendar', 'calendar.google.com'],
     ['Maps', 'maps.google.com'],
-    ['Docs', 'docs.google.com', 'Work'],
-    ['Outlook', 'outlook.live.com', 'Work'],
-    ['Translate', 'translate.google.com', 'Tools'],
-    ['Speedtest', 'speedtest.net', 'Tools'],
+    ['Docs', 'docs.google.com'],
+    ['Outlook', 'outlook.live.com'],
+    ['Translate', 'translate.google.com'],
+    ['Speedtest', 'speedtest.net'],
   ]
   return {
-    version: 1,
+    version: 2,
     settings: { ...defaults },
     tasks: [],
     notes: '',
     birthdays: [],
-    links: sites.map(([name, host, folder = ''], i) => ({
+    links: sites.map(([name, host], i) => ({
       id: 'starter-' + i,
       name,
       url: 'https://' + host + '/',
-      folder,
+      folder: '',
     })),
   }
 }
 
-function check(condition, message = 'Invalid MikanDash backup.') {
-  if (!condition) throw new Error(message)
+// Only move untouched starter shortcuts. User-created folders may have the same names.
+export function upgradeDashboard(data) {
+  if (data?.version !== 1 || !Array.isArray(data.links)) return data
+  const starters = initial().links
+  const oldFolders = ['Work', 'Work', 'Tools', 'Tools']
+  for (const [index, folder] of oldFolders.entries()) {
+    const starter = starters[index + 8]
+    const link = data.links.find((item) => item?.id === starter.id)
+    if (link?.folder === folder && link.name === starter.name && link.url === starter.url)
+      link.folder = ''
+  }
+  data.version = 2
+  return data
+}
+
+export class ValidationError extends Error {}
+
+function check(condition, message = 'MikanDash 数据格式不正确。') {
+  if (!condition) throw new ValidationError(message)
 }
 
 export function siteURL(value) {
@@ -63,7 +80,7 @@ export function siteURL(value) {
       !url.username &&
       !url.password &&
       url.href.length <= 4096,
-    'Enter an HTTP or HTTPS address without login details.',
+    '请输入不含用户名和密码的 HTTP 或 HTTPS 网址。',
   )
   return url.href
 }
@@ -72,7 +89,7 @@ export function searchURL({ engine, template }, text) {
   const pattern = engine === 'Custom' ? template : engines[engine]
   check(
     typeof pattern === 'string' && /^https?:\/\/[^/?#]+[/?#].*\{q\}/i.test(pattern),
-    'Use a full search URL with {q} in the path or query.',
+    '请输入完整的搜索网址，并在路径或查询参数中加入 {q}。',
   )
   siteURL(pattern.replaceAll('{q}', 'test'))
   return new URL(pattern.replaceAll('{q}', encodeURIComponent(text))).href
@@ -98,8 +115,11 @@ export function validDay(month, day) {
   )
 }
 
+const maxItems = 2000
+
 export function validate(data) {
-  check(data?.version === 1 && data.settings)
+  upgradeDashboard(data)
+  check(data?.version === 2 && data.settings)
   const s = data.settings
   const string = (v, max, empty = false) =>
     typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0)
@@ -110,36 +130,19 @@ export function validate(data) {
   for (const list of [data.links, data.tasks, data.birthdays]) {
     check(
       Array.isArray(list) &&
-        list.length <= 2000 &&
+        list.length <= maxItems &&
         new Set(list.map((item) => item.id)).size === list.length,
     )
     for (const item of list) check(string(item.id, 80))
   }
   for (const item of data.links) {
-    check(string(item.name, 60) && string(item.folder, 40, true) && string(item.url, 4096))
+    check(string(item.name, 60) && string(item.folder, 512, true) && string(item.url, 4096))
     item.url = siteURL(item.url)
   }
   for (const item of data.tasks) check(string(item.text, 300) && typeof item.done === 'boolean')
   for (const item of data.birthdays)
-    check(
-      string(item.name, 60) && validDay(item.month, item.day),
-      'Check the birthday month and day.',
-    )
+    check(string(item.name, 60) && validDay(item.month, item.day), '请检查生日的月份和日期。')
   return data
-}
-
-export function flattenBookmarks(tree, folder = '') {
-  return tree.flatMap((node) => {
-    if (node.children)
-      return flattenBookmarks(node.children, [folder, node.title].filter(Boolean).join(' / '))
-    if (!/^https?:\/\//i.test(node.url)) return []
-    try {
-      const url = siteURL(node.url)
-      return [{ name: node.title || new URL(url).hostname, url, folder, bookmark: true }]
-    } catch {
-      return []
-    }
-  })
 }
 
 export function matching(links, query) {

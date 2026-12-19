@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MikanDash",
-  "description": "A customizable new tab with a shortcut launcher, bookmark search, daily notebook and birthday reminders.",
+  "description": "自定义新标签页，直接查看和管理浏览器书签，记录待办和笔记，查看生日提醒。",
   "version": "1.0.0",
   "icons": {
     "16": "assets/icon16.png",

@@ -1,8 +1,11 @@
-Self-hosted fonts: Nunito (variable, weights 400–800) and Pirata One Regular.
+Self-hosted fonts: Nunito (variable, weights 400–800), Pirata One Regular
+and Noto Sans SC (variable, Simplified Chinese interface subset).
 Latin WOFF2 subsets distributed by Google Fonts, downloaded 2026-11-15.
+Chinese WOFF2 subset generated with fontTools from NotoSansSC[wght].ttf v2.004.
 Sources:
 https://github.com/google/fonts/tree/main/ofl/nunito
 https://github.com/google/fonts/tree/main/ofl/pirataone
+https://github.com/google/fonts/tree/main/ofl/notosanssc
 
 Nunito:
 Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
@@ -11,7 +14,10 @@ Pirata One:
 Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi
 (www.taip.com.ar / abc.taip.com.ar), with Reserved Font Name 'Pirata'
 
-Both fonts are licensed under the SIL Open Font License, Version 1.1:
+Noto Sans SC:
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+
+All three fonts are licensed under the SIL Open Font License, Version 1.1:
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

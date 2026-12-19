@@ -2,13 +2,14 @@ import {
   daysUntil,
   defaults,
   engines,
-  flattenBookmarks,
   matching,
   searchURL,
   siteURL,
   themes,
   validate,
+  ValidationError,
 } from './model.js'
+import { bookmarkView, removeBookmarks, reorderBookmark, saveBookmark } from './bookmarks.js'
 import { change, read, subscribe } from './store.js'
 import { icon, siteIcon } from './icons.js'
 
@@ -39,15 +40,24 @@ function notify(text) {
   timer = setTimeout(() => ($('#notice').hidden = true), 3500)
 }
 window.addEventListener('unhandledrejection', (e) =>
-  notify(e.reason.message || 'Could not save changes.'),
+  notify(e.reason instanceof ValidationError ? e.reason.message : '操作失败，请稍后重试。'),
 )
+for (const field of all('input[required]')) {
+  field.addEventListener('invalid', () => {
+    if (field.validity.valueMissing) field.setCustomValidity('请填写此项。')
+    else if (field.type === 'number')
+      field.setCustomValidity(`请输入 ${field.min} 到 ${field.max} 之间的整数。`)
+  })
+  field.addEventListener('input', () => field.setCustomValidity(''))
+}
 for (const placeholder of all('[data-icon]'))
   placeholder.replaceWith(icon(placeholder.dataset.icon))
 for (const dialog of all('dialog')) {
-  const close = button('Close', 'close', () => dialog.close())
+  const close = button('关闭', 'close', () => dialog.close())
   close.className = 'close'
   dialog.prepend(close)
   dialog.onclose = () => {
+    for (const field of dialog.querySelectorAll('input[required]')) field.setCustomValidity('')
     if (dialog.contains($('#notice'))) document.body.append($('#notice'))
   }
   dialog.onclick = (e) => {
@@ -62,42 +72,52 @@ let data
 try {
   data = await read()
 } catch {
-  notify('Storage is unavailable. Allow browser storage and reopen this page.')
+  notify('无法访问本地存储。请允许浏览器存储数据后重新打开此页。')
   clearTimeout(timer)
-  throw new Error('Storage unavailable')
+  throw new Error('本地存储不可用')
 }
 let mode = 'web',
-  folder = '',
-  bookmarks = [],
-  connected = false
+  folder = null,
+  browserView = null
 const query = $('#query')
-const folders = () => [...new Set(data.links.map((link) => link.folder).filter(Boolean))]
-const pinned = () => data.links.filter((link) => link.folder === folder)
-const sites = () => data.links.concat(bookmarks)
+const sites = () => browserView?.links ?? data.links
+const folders = () =>
+  browserView?.folders ??
+  new Map(data.links.filter((l) => l.folder).map((l) => [l.folder, l.folder]))
+// null means all, '' means loose links across the browser's built-in containers.
+const groupsFor = () => new Map([[null, '全部'], ['', '未分组'], ...folders()])
+const inGroup = (group) =>
+  group === null ? sites() : sites().filter((link) => (link.group ?? link.folder) === group)
+const itemType = () => (browserView ? '书签' : '快捷方式')
 const openNew = (e) => data.settings.newTab || e.shiftKey || e.ctrlKey || e.metaKey
 function go(url, event) {
   if (openNew(event)) window.open(url, '_blank', 'noopener,noreferrer')
   else location.assign(url)
 }
-function anchor(link) {
+function anchor(link, label = el('span', link.name)) {
   const a = el('a')
   a.href = link.url
   a.title = link.name + ' · ' + new URL(link.url).hostname
   a.rel = 'noopener noreferrer'
   if (data.settings.newTab) a.target = '_blank'
-  a.append(siteIcon(link), el('span', link.name))
+  a.append(siteIcon(link), label)
   return a
 }
 function selectMode(next, focus = true) {
   mode = next
   for (const b of all('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode)
   const hints = {
-    web: 'Search ' + data.settings.engine,
-    sites: connected ? 'Find a shortcut or bookmark' : 'Find a shortcut',
-    todo: 'Add a todo',
+    web:
+      data.settings.engine === 'Custom'
+        ? '搜索网页'
+        : '使用' + engineLabel(data.settings.engine) + '搜索',
+    sites: browserView ? '查找浏览器书签' : '查找快捷方式',
+    todo: '添加待办',
   }
   query.placeholder = hints[mode] + '…'
   query.setAttribute('aria-label', hints[mode])
+  query.setCustomValidity('')
+  $('#search button').setAttribute('aria-label', hints[mode])
   query.maxLength = mode === 'todo' ? 300 : 2048
   query.required = mode !== 'sites'
   if (focus) query.focus()
@@ -115,7 +135,7 @@ $('#search').onsubmit = async (e) => {
     go(searchURL(data.settings, text), e)
     return
   }
-  if (text.length > 300) return notify('Use 300 characters or fewer.')
+  if (text.length > 300) return notify('待办内容不能超过 300 个字符。')
   await addTask(text)
   if (query.value.trim() === text) query.value = ''
   showPage('tasks')
@@ -127,85 +147,153 @@ query.onkeydown = (e) => {
   }
 }
 
-function renderLinks() {
-  if (!folders().includes(folder)) folder = ''
-  const active = pinned()
+function gridCapacity() {
+  const style = getComputedStyle($('#links'))
+  return Number(style.getPropertyValue('--columns')) * Number(style.getPropertyValue('--rows'))
+}
+let pageSize = gridCapacity()
+let tilePage = 0
+let visibleTiles = []
+
+function renderTiles(page, revealId) {
+  const active = inGroup(folder)
+  const pages = Math.max(1, Math.ceil(active.length / pageSize))
+  const index = revealId ? active.findIndex((link) => link.id === revealId) : -1
+  tilePage = index >= 0 ? Math.floor(index / pageSize) : Math.max(0, Math.min(page, pages - 1))
+  const start = tilePage * pageSize
+  visibleTiles = active.slice(start, start + pageSize)
+  $('#prevTiles').disabled = tilePage === 0
+  $('#nextTiles').disabled = tilePage === pages - 1
+  $('#tilePager').setAttribute('aria-hidden', pages === 1)
+  $('#tilePage').textContent = `${tilePage + 1} / ${pages}`
   $('#links').replaceChildren(
-    ...active.map((link, index) => {
+    ...visibleTiles.map((link, index) => {
       const card = el('div')
       const a = anchor(link)
       if (index < 9) a.append(el('kbd', index + 1))
-      const edit = button('Edit ' + link.name, 'pen', () => showLink(link))
-      card.append(a, edit)
+      card.append(a)
+      if (!link.readOnly) card.append(button('编辑 ' + link.name, 'pen', () => showLink(link)))
       return card
     }),
   )
-  if (!active.length) $('#links').append(el('small', 'Add a shortcut to pin it here.'))
-  const tabs = folders().map((name) => {
+  if (!active.length) $('#links').append(el('small', '这里还没有' + itemType() + '。'))
+}
+$('#prevTiles').onclick = () => renderTiles(tilePage - 1)
+$('#nextTiles').onclick = () => renderTiles(tilePage + 1)
+
+function renderLinks(revealId) {
+  const groups = groupsFor()
+  if (!groups.has(folder)) {
+    folder = null
+    tilePage = 0
+  }
+  renderTiles(tilePage, revealId)
+  const tabs = [...groups].map(([key, name]) => {
     const b = button(name, null, () => {
-      folder = folder === name ? '' : name
-      renderLinks()
+      if (folder === key) return
+      folder = key
+      $('#folders [aria-pressed=true]').setAttribute('aria-pressed', 'false')
+      b.setAttribute('aria-pressed', 'true')
+      renderTiles(0)
     })
-    b.prepend(icon('folder'))
-    b.setAttribute('aria-pressed', folder === name)
+    b.prepend(icon(key === null ? 'grid' : key ? 'folder' : 'list'))
+    b.setAttribute('aria-pressed', folder === key)
     return b
   })
-  if (folder)
-    tabs.unshift(
-      button('Home', 'home', () => {
-        folder = ''
-        renderLinks()
-      }),
-    )
-  if (connected) {
-    const b = button('Bookmarks', null, () => showSites('', true))
-    b.prepend(icon('bookmark'))
-    tabs.push(b)
-  }
   $('#folders').replaceChildren(...tabs)
-  $('#folderNames').replaceChildren(...folders().map((name) => new Option(name, name)))
+  for (const b of [$('#addLink'), $('#newSite')]) {
+    b.replaceChildren(icon('plus'), '添加' + itemType())
+    b.disabled = !!browserView && !browserView.defaultParent
+  }
 }
 
 let editing
 function showLink(link) {
-  editing = link?.id
-  $('#linkTitle').textContent = editing ? 'Edit shortcut' : 'Add shortcut'
+  editing = link
+  $('#linkTitle').textContent = (editing ? '编辑' : '添加') + itemType()
+  $('#saveLink').textContent = '保存' + itemType()
+  $('#linkName').maxLength = browserView ? Math.max(1024, link?.name.length ?? 0) : 60
   $('#linkName').value = link?.name || ''
   $('#url').value = link?.url || ''
-  $('#folder').value = link?.folder ?? folder
+  $('#localFolder').hidden = !!browserView
+  $('#browserFolder').hidden = $('#createFolder').hidden = $('#writeNotice').hidden = !browserView
+  const current = $('#library').open ? libraryFolder : folder
+  if (browserView) {
+    const { destinations, defaultParent } = browserView
+    $('#parentFolder').replaceChildren(
+      ...[...destinations].map(([id, name]) => new Option(name, id)),
+    )
+    $('#parentFolder').value =
+      link?.parentId ?? (destinations.has(current) ? current : defaultParent)
+    $('#newFolder').value = ''
+  } else {
+    $('#folderNames').replaceChildren(
+      ...[...folders().keys()].map((name) => new Option(name, name)),
+    )
+    $('#folder').value = link?.folder ?? current ?? ''
+  }
   $('#removeLink').hidden = !editing
+  $('#saveAnother').hidden = !!link || !$('#library').open || !editSites
   $('#shortcut').showModal()
 }
 $('#addLink').onclick = $('#newSite').onclick = () => showLink()
 $('#linkForm').onsubmit = async (e) => {
   e.preventDefault()
   const name = $('#linkName').value.trim()
-  if (!name) return notify('Enter a shortcut name.')
-  const item = {
-    id: editing || crypto.randomUUID(),
-    name,
-    url: siteURL($('#url').value),
-    folder: $('#folder').value.trim(),
+  if (!name) return notify('请输入' + itemType() + '名称。')
+  const url = siteURL($('#url').value)
+  let savedId
+  if (browserView) {
+    const parentId = $('#parentFolder').value
+    const newFolder = $('#newFolder').value.trim()
+    const saved = await writeBookmarks(() => saveBookmark(editing, name, url, parentId, newFolder))
+    if (!saved || !browserView) return
+    savedId = saved.id
+    const group = browserView.folders.has(saved.parentId) ? saved.parentId : ''
+    if (folder !== null || group) folder = group
+    if (newFolder) {
+      $('#parentFolder').add(
+        new Option(browserView.destinations.get(saved.parentId) ?? newFolder, saved.parentId),
+      )
+      $('#parentFolder').value = saved.parentId
+      $('#newFolder').value = ''
+    }
+  } else {
+    const item = {
+      id: editing?.id || crypto.randomUUID(),
+      name,
+      url,
+      folder: $('#folder').value.trim(),
+    }
+    await change((d) => {
+      if (!editing) d.links.push(item)
+      else d.links = d.links.map((link) => (link.id === item.id ? item : link))
+    })
+    savedId = item.id
+    if (folder !== null || item.folder) folder = item.folder
   }
-  await change((d) => {
-    if (!editing) d.links.push(item)
-    else d.links = d.links.map((link) => (link.id === editing ? item : link))
-  })
-  folder = item.folder
-  renderLinks()
+  renderLinks(savedId)
+  if (e.submitter === $('#saveAnother')) {
+    $('#linkName').value = ''
+    $('#url').value = ''
+    $('#linkName').focus()
+    notify('已保存，可继续添加。')
+    return
+  }
   $('#shortcut').close()
 }
 $('#removeLink').onclick = async () => {
-  await change((d) => {
-    d.links = d.links.filter((link) => link.id !== editing)
-  })
-  $('#shortcut').close()
+  if (await deleteItems([editing])) $('#shortcut').close()
 }
 
-let onlyBookmarks = false,
+let editSites = false,
+  libraryFolder = null,
   limit = 60
-function showSites(text = '', only = false) {
-  onlyBookmarks = only
+const selected = new Set()
+function showSites(text = '', edit = false) {
+  editSites = edit
+  libraryFolder = null
+  selected.clear()
   $('#filter').value = text
   limit = 60
   renderSites()
@@ -213,8 +301,15 @@ function showSites(text = '', only = false) {
   $('#filter').select()
 }
 $('#all').onclick = () => showSites()
+$('#bookmarkStatus').onclick = () => showSites('', true)
+$('#editSites').onclick = () => {
+  editSites = !editSites
+  selected.clear()
+  renderSites()
+}
 $('#filter').oninput = () => {
   limit = 60
+  $('#results').scrollTop = 0
   renderSites()
 }
 $('#more').onclick = () => {
@@ -222,83 +317,232 @@ $('#more').onclick = () => {
   renderSites()
 }
 function filtered() {
-  return matching(onlyBookmarks ? bookmarks : sites(), $('#filter').value)
+  return matching(inGroup(libraryFolder), $('#filter').value)
+}
+$('#folderFilter').onchange = (e) => {
+  libraryFolder = [...groupsFor().keys()][e.target.selectedIndex]
+  $('#filter').oninput()
 }
 $('#filter').onkeydown = (e) => {
-  if (e.key === 'Enter' && !e.isComposing && filtered().length) go(filtered()[0].url, e)
+  if (editSites || e.key !== 'Enter' || e.isComposing) return
+  const first = filtered()[0]
+  if (first) go(first.url, e)
 }
-function move(link, offset) {
+function updateSelection(matches) {
+  const count = matches.reduce((n, item) => n + Number(selected.has(item.id)), 0)
+  const toggle = $('#selectAll')
+  toggle.disabled = !matches.length
+  toggle.checked = count > 0 && count === matches.length
+  toggle.indeterminate = count > 0 && count < matches.length
+  $('#selectLabel').textContent = `全选（${matches.length}）`
+  $('#selectedCount').textContent = `已选 ${selected.size} 项`
+  for (const action of all('#clearSelection, #deleteSelected'))
+    action.disabled = !selected.size || writingBookmarks
+}
+$('#selectAll').onchange = (e) => {
+  for (const { id, readOnly } of filtered()) {
+    if (readOnly) continue
+    if (e.target.checked) selected.add(id)
+    else selected.delete(id)
+  }
+  renderSites()
+}
+$('#clearSelection').onclick = () => {
+  selected.clear()
+  renderSites()
+}
+async function deleteItems(items) {
+  if (browserView) {
+    const what = items.length === 1 ? '「' + items[0].name + '」' : items.length + ' 个书签'
+    if (!confirm('确定从浏览器中删除' + what + '吗？这会直接删除浏览器收藏夹中的书签。'))
+      return false
+    const count = await writeBookmarks(() => removeBookmarks(items))
+    if (count === undefined) return false
+    notify(
+      '已删除 ' +
+        count +
+        ' 个浏览器书签。' +
+        (count < items.length ? '部分书签已更改或无法删除。' : ''),
+    )
+    return count === items.length
+  }
+  if (
+    editSites &&
+    $('#library').open &&
+    !confirm('确定要删除选中的 ' + items.length + ' 个本地快捷方式吗？')
+  )
+    return false
+  const ids = new Set(items.map((item) => item.id))
+  await change((d) => {
+    d.links = d.links.filter((link) => !ids.has(link.id))
+  })
+  return true
+}
+$('#deleteSelected').onclick = async () => {
+  const items = sites().filter((link) => selected.has(link.id) && !link.readOnly)
+  if (items.length && (await deleteItems(items))) {
+    selected.clear()
+    renderSites()
+    if (!browserView) notify('已删除所选快捷方式。')
+  }
+}
+function move(link, neighbor, offset) {
+  if (browserView) return writeBookmarks(() => reorderBookmark(link, neighbor, offset))
   return change((d) => {
-    const siblings = d.links.filter((item) => item.folder === link.folder)
-    const current = siblings.findIndex((item) => item.id === link.id)
-    if (current < 0 || !siblings[current + offset]) return
-    const i = d.links.indexOf(siblings[current]),
-      j = d.links.indexOf(siblings[current + offset])
+    const i = d.links.findIndex((l) => l.id === link.id)
+    const j = d.links.findIndex((l) => l.id === neighbor.id)
+    if (i < 0 || j < 0 || d.links[i].folder !== d.links[j].folder) return
     ;[d.links[i], d.links[j]] = [d.links[j], d.links[i]]
   })
 }
 function renderSites() {
-  if (!connected) onlyBookmarks = false
-  const groups = connected ? ['All sites', 'Bookmarks'] : []
-  $('#groups').replaceChildren(
-    ...groups.map((name, index) => {
-      const b = button(name, null, () => {
-        onlyBookmarks = !!index
-        limit = 60
-        renderSites()
-      })
-      b.setAttribute('aria-pressed', onlyBookmarks === !!index)
-      return b
-    }),
-  )
+  $('#editSites').textContent = editSites ? '完成' : '编辑'
+  $('#libTitle').textContent = browserView ? '浏览器书签' : '全部网站'
+  $('#editSites').setAttribute('aria-pressed', editSites)
+  $('#selection').hidden = $('#deleteSelected').hidden = !editSites
+  $('#deleteSelected').textContent = browserView ? '删除所选书签' : '删除所选项'
+  $('#liveNotice').hidden = !browserView
+  const picker = $('#folderFilter')
+  picker.hidden = !editSites && !browserView
+  if (picker.hidden) libraryFolder = null
+  const groups = groupsFor()
+  if (!groups.has(libraryFolder)) libraryFolder = null
+  picker.replaceChildren(...[...groups.values()].map((name) => new Option(name)))
+  picker.selectedIndex = [...groups.keys()].indexOf(libraryFolder)
   const matches = filtered()
+  const editable = matches.filter((link) => !link.readOnly)
+  const siblings = new Map()
+  if (editSites) {
+    const available = new Set(
+      sites()
+        .filter((l) => !l.readOnly)
+        .map((item) => item.id),
+    )
+    for (const id of selected) if (!available.has(id)) selected.delete(id)
+    updateSelection(editable)
+  } else {
+    for (const link of sites()) {
+      const key = link.parentId ?? link.folder
+      if (!siblings.has(key)) siblings.set(key, [])
+      siblings.get(key).push(link)
+    }
+  }
   const rows = matches.slice(0, limit).map((link) => {
     const row = el('li')
-    const a = anchor(link)
-    a.lastChild.append(el('small', (link.folder || 'Pinned') + ' · ' + new URL(link.url).hostname))
-    row.append(a)
-    if (link.bookmark) {
-      row.append(
-        icon('bookmark'),
-        button('Pin ' + link.name, 'plus', () =>
-          showLink({
-            name: link.name.slice(0, 60),
-            url: link.url,
-            folder: '',
-          }),
-        ),
-      )
+    const text = el('span', link.name)
+    text.append(el('small', (link.folder || '未分组') + ' · ' + new URL(link.url).hostname))
+    if (editSites) {
+      const label = el('label')
+      const box = el('input')
+      box.type = 'checkbox'
+      box.disabled = !!link.readOnly
+      box.checked = selected.has(link.id)
+      box.onchange = () => {
+        if (box.checked) selected.add(link.id)
+        else selected.delete(link.id)
+        updateSelection(editable)
+      }
+      label.append(box, siteIcon(link), text)
+      row.append(label)
+      return row
+    }
+    row.append(anchor(link, text))
+    if (link.readOnly) {
+      row.append(el('small', '只读'))
     } else {
-      const siblings = data.links.filter((item) => item.folder === link.folder)
+      const group = siblings.get(link.parentId ?? link.folder)
+      const pos = group.indexOf(link)
       for (const offset of [-1, 1]) {
+        const neighbor = group[pos + offset]
         const dir = offset === 1 ? 'down' : 'up'
-        const b = button('Move ' + link.name + ' ' + dir, dir, () => move(link, offset))
-        b.disabled = !siblings[siblings.indexOf(link) + offset]
+        const b = button((offset === 1 ? '下移 ' : '上移 ') + link.name, dir, () =>
+          move(link, neighbor, offset),
+        )
+        b.disabled = !neighbor || neighbor.readOnly || writingBookmarks
         row.append(b)
       }
-      row.append(button('Edit ' + link.name, 'pen', () => showLink(link)))
+      row.append(button('编辑 ' + link.name, 'pen', () => showLink(link)))
     }
     return row
   })
   $('#results').replaceChildren(...rows)
-  if (!rows.length) $('#results').append(el('p', 'No sites found.'))
+  if (!rows.length) $('#results').append(el('p', '未找到相关网站。'))
   $('#more').hidden = matches.length <= limit
 }
+let writingBookmarks = false
+let pendingRefresh
+let generation = 0
+let watched = []
+function scheduleRefresh() {
+  if (writingBookmarks) return
+  clearTimeout(pendingRefresh)
+  pendingRefresh = setTimeout(refreshBookmarks, 50)
+}
+function watchBookmarks(granted) {
+  if (!granted) {
+    for (const event of watched) event.removeListener(scheduleRefresh)
+    watched = []
+  } else if (!watched.length) {
+    const api = chrome.bookmarks
+    watched = [
+      api.onCreated,
+      api.onRemoved,
+      api.onChanged,
+      api.onMoved,
+      api.onChildrenReordered,
+      api.onImportEnded,
+    ]
+    for (const event of watched) event.addListener(scheduleRefresh)
+  }
+}
 async function refreshBookmarks() {
-  connected = await chrome.permissions.contains({ permissions: ['bookmarks'] })
-  bookmarks = connected ? flattenBookmarks(await chrome.bookmarks.getTree()) : []
-  $('#connect').textContent = connected ? 'Disconnect' : 'Connect'
+  const request = ++generation
+  const granted = await chrome.permissions.contains({ permissions: ['bookmarks'] })
+  if (request !== generation) return
+  watchBookmarks(granted)
+  const next = granted ? bookmarkView(await chrome.bookmarks.getTree()) : null
+  if (request !== generation) return
+  const switched = granted !== !!browserView
+  if (switched) {
+    $('#shortcut').close()
+    selected.clear()
+    folder = libraryFolder = null
+    tilePage = 0
+    editSites = false
+  }
+  browserView = next
+  $('#bookmarkStatus').hidden = !granted
+  $('#connect').textContent = granted ? '断开连接' : '连接'
   if (mode === 'sites') selectMode(mode, false)
-  renderLinks()
-  if ($('#library').open) renderSites()
+  if (switched || granted) {
+    renderLinks()
+    if ($('#library').open) renderSites()
+  }
+}
+async function writeBookmarks(action) {
+  if (writingBookmarks) return
+  writingBookmarks = true
+  clearTimeout(pendingRefresh)
+  const controls = all('#linkForm button, #deleteSelected')
+  for (const control of controls) control.disabled = true
+  try {
+    return await action()
+  } finally {
+    writingBookmarks = false
+    for (const control of controls) control.disabled = false
+    await refreshBookmarks()
+  }
 }
 $('#connect').onclick = async () => {
   const permission = { permissions: ['bookmarks'] }
-  if (connected) await chrome.permissions.remove(permission)
-  else if (!(await chrome.permissions.request(permission))) notify('Bookmarks remain disconnected.')
+  if (browserView) await chrome.permissions.remove(permission)
+  else if (!(await chrome.permissions.request(permission))) notify('未连接浏览器书签。')
   await refreshBookmarks()
 }
-window.addEventListener('focus', refreshBookmarks)
+// Bookmark events keep open tabs current. A restored tab may have missed events.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) scheduleRefresh()
+})
 chrome.permissions.onRemoved.addListener(refreshBookmarks)
 chrome.permissions.onAdded.addListener(refreshBookmarks)
 
@@ -327,7 +571,7 @@ function editTask(b, item) {
   const input = el('input')
   input.value = item.text
   input.maxLength = 300
-  input.setAttribute('aria-label', 'Edit todo')
+  input.setAttribute('aria-label', '编辑待办')
   b.replaceWith(input)
   input.select()
   input.onblur = () => {
@@ -348,7 +592,7 @@ function editTask(b, item) {
 function renderTasks() {
   const tasks = data.tasks.toSorted((a, b) => a.done - b.done)
   const done = tasks.filter((item) => item.done).length
-  $('#count').textContent = tasks.length - done + ' open'
+  $('#count').textContent = tasks.length - done + ' 项待办'
   $('progress').max = tasks.length || 1
   $('progress').value = done
   $('#clear').hidden = !done
@@ -359,14 +603,14 @@ function renderTasks() {
       const toggle = el('input')
       toggle.type = 'checkbox'
       toggle.checked = item.done
-      toggle.setAttribute('aria-label', 'Complete ' + item.text)
+      toggle.setAttribute('aria-label', '完成 ' + item.text)
       toggle.onchange = () =>
         change((d) => {
           const task = d.tasks.find((t) => t.id === item.id)
           if (task) task.done = toggle.checked
         })
       const label = button(item.text, null, () => editTask(label, item))
-      const remove = button('Delete ' + item.text, 'close', () =>
+      const remove = button('删除 ' + item.text, 'close', () =>
         change((d) => {
           d.tasks = d.tasks.filter((t) => t.id !== item.id)
         }),
@@ -385,14 +629,14 @@ let writing = 0
 memo.oninput = async () => {
   const text = memo.value
   writing++
-  $('#saved').textContent = 'Saving…'
+  $('#saved').textContent = '正在保存…'
   try {
     await change((d) => {
       d.notes = text
     })
-    if (writing === 1) $('#saved').textContent = 'Saved locally'
+    if (writing === 1) $('#saved').textContent = '已保存到本地'
   } catch (error) {
-    $('#saved').textContent = 'Save failed'
+    $('#saved').textContent = '保存失败'
     throw error
   } finally {
     writing--
@@ -402,11 +646,12 @@ memo.oninput = async () => {
 // Dates
 let birthdayId
 function birthdayForm(item) {
+  for (const field of all('#birthdayForm input')) field.setCustomValidity('')
   birthdayId = item?.id
   $('#person').value = item?.name || ''
   $('#mm').value = item?.month || ''
   $('#dd').value = item?.day || ''
-  $('#saveDay').textContent = item ? 'Save birthday' : 'Add birthday'
+  $('#saveDay').textContent = item ? '保存生日' : '添加生日'
   $('#cancelEdit').hidden = !item
   $('#person').focus()
 }
@@ -423,7 +668,7 @@ $('#birthdayForm').onsubmit = async (e) => {
     month: +$('#mm').value,
     day: +$('#dd').value,
   }
-  if (!item.name) return notify('Enter a name.')
+  if (!item.name) return notify('请输入姓名。')
   await change((d) => {
     d.birthdays = d.birthdays.filter((b) => b.id !== item.id)
     d.birthdays.push(item)
@@ -434,23 +679,22 @@ function renderDates() {
   const upcoming = data.birthdays
     .map((b) => ({ ...b, days: daysUntil(b) }))
     .sort((a, b) => a.days - b.days)
-  const when = (b) =>
-    b.days === 0 ? 'Today' : b.days === 1 ? 'Tomorrow' : 'in ' + b.days + ' days'
+  const when = (b) => (b.days === 0 ? '今天' : b.days === 1 ? '明天' : b.days + ' 天后')
   const next = upcoming[0]
-  $('#upcoming').textContent = next ? next.name + ' · ' + when(next) : 'Birthdays'
+  $('#upcoming').textContent = next ? next.name + ' · ' + when(next) : '生日提醒'
   $('#dates').replaceChildren(
     ...upcoming.map((b) => {
       const li = el('li')
       const name = el('span', b.name)
-      const date = new Date(2000, b.month - 1, b.day).toLocaleDateString('en', {
+      const date = new Date(2000, b.month - 1, b.day).toLocaleDateString('zh-CN', {
         month: 'short',
         day: 'numeric',
       })
       name.append(el('small', date + ' · ' + when(b)))
       li.append(
         name,
-        button('Edit ' + b.name, 'pen', () => birthdayForm(b)),
-        button('Delete ' + b.name, 'close', async () => {
+        button('编辑 ' + b.name, 'pen', () => birthdayForm(b)),
+        button('删除 ' + b.name, 'close', async () => {
           await change((d) => {
             d.birthdays = d.birthdays.filter((item) => item.id !== b.id)
           })
@@ -460,20 +704,20 @@ function renderDates() {
       return li
     }),
   )
-  if (!next) $('#dates').append(el('p', 'Add a birthday to see the next one here.'))
+  if (!next) $('#dates').append(el('p', '添加生日后，这里会显示最近的生日。'))
 }
 let lastDay
 function tick() {
   const now = new Date()
-  $('#clock').textContent = now.toLocaleTimeString('en-GB', {
+  $('#clock').textContent = now.toLocaleTimeString('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: data.settings.clock24 ? 'h23' : 'h12',
   })
   if (now.toDateString() === lastDay) return
   lastDay = now.toDateString()
-  $('#weekday').textContent = now.toLocaleDateString('en', { weekday: 'long' })
-  $('#month').textContent = now.toLocaleDateString('en', { month: 'long' })
+  $('#weekday').textContent = now.toLocaleDateString('zh-CN', { weekday: 'long' })
+  $('#month').textContent = now.toLocaleDateString('zh-CN', { month: 'long' })
   $('#day').textContent = now.getDate()
   renderDates()
 }
@@ -482,8 +726,13 @@ document.addEventListener('visibilitychange', tick)
 
 // Preferences and backups
 const fields = $('#preferences').elements
-for (const name of themes) fields.theme.add(new Option(name))
-for (const name of [...Object.keys(engines), 'Custom']) fields.engine.add(new Option(name))
+const themeLabels = { Plum: '梅紫', Midnight: '午夜', Forest: '森林', Rose: '玫瑰' }
+function engineLabel(name) {
+  return { Google: '谷歌', Bing: '必应', Baidu: '百度', Custom: '自定义' }[name] || name
+}
+for (const name of themes) fields.theme.add(new Option(themeLabels[name], name))
+for (const name of [...Object.keys(engines), 'Custom'])
+  fields.engine.add(new Option(engineLabel(name), name))
 fields.engine.onchange = () => {
   $('#custom').hidden = fields.engine.value !== 'Custom'
 }
@@ -502,7 +751,7 @@ $('#preferences').onsubmit = async (e) => {
     const field = fields.namedItem(key)
     settings[key] = field.type === 'checkbox' ? field.checked : field.value.trim()
   }
-  if (!settings.title) return notify('Enter a dashboard title.')
+  if (!settings.title) return notify('请输入主页标题。')
   searchURL(settings, 'test')
   await change((d) => {
     d.settings = settings
@@ -522,19 +771,19 @@ $('#file').onchange = async (e) => {
   const [file] = e.target.files
   if (!file) return
   e.target.value = ''
-  if (file.size > 8 * 1024 * 1024) return notify('Backup exceeds 8 MB.')
+  if (file.size > 8 * 1024 * 1024) return notify('备份文件不能超过 8 MB。')
   let backup
   try {
     backup = validate(JSON.parse(await file.text()))
   } catch {
-    return notify('Invalid MikanDash backup. Nothing changed.')
+    return notify('MikanDash 备份无效，现有数据未更改。')
   }
-  if (!confirm('Replace all local dashboard data with this backup?')) return
+  if (!confirm('确定用这份备份覆盖 MikanDash 的全部本地数据吗？')) return
   await change((d) => {
     for (const key of Object.keys(d)) d[key] = backup[key]
   })
   $('#options').close()
-  notify('Backup restored.')
+  notify('已恢复备份。')
 }
 
 function renderSettings() {
@@ -558,17 +807,26 @@ document.onkeydown = (e) => {
     query.blur()
     return
   }
-  if (e.target.matches('input,textarea,select') || !data.settings.keys) return
-  if (e.key === 'Escape' && folder) {
-    folder = ''
+  if (
+    e.target.matches('input,textarea,select') ||
+    e.target.isContentEditable ||
+    !data.settings.keys
+  )
+    return
+  if (e.key === 'Escape' && (folder !== null || tilePage)) {
+    folder = null
+    tilePage = 0
     renderLinks()
   }
-  const next = { '/': 'web', q: 'web', w: 'sites', e: 'todo' }[e.key.toLowerCase()]
+  const key = e.key.toLowerCase()
+  if (key === 'arrowleft' || key === 'a') $('#prevTiles').click()
+  if (key === 'arrowright' || key === 'd') $('#nextTiles').click()
+  const next = { '/': 'web', q: 'web', w: 'sites', e: 'todo' }[key]
   if (next && (next !== 'todo' || data.settings.notebook)) {
     e.preventDefault()
     selectMode(next)
   }
-  if (/^[1-9]$/.test(e.key) && pinned()[e.key - 1]) go(pinned()[e.key - 1].url, e)
+  if (/^[1-9]$/.test(e.key) && visibleTiles[e.key - 1]) go(visibleTiles[e.key - 1].url, e)
 }
 
 function render(next, previous = {}) {
@@ -584,5 +842,15 @@ function render(next, previous = {}) {
   if (!writing && changed('notes') && memo.value !== data.notes) memo.value = data.notes
 }
 subscribe((next) => render(next, data))
-render(data)
-await refreshBookmarks()
+try {
+  await refreshBookmarks()
+} finally {
+  render(data)
+}
+new ResizeObserver(() => {
+  const capacity = gridCapacity()
+  if (capacity === pageSize) return
+  const first = tilePage * pageSize
+  pageSize = capacity
+  renderTiles(Math.floor(first / pageSize))
+}).observe($('#links'))

@@ -13,22 +13,25 @@ A gothic new-tab launcher and notebook. It runs entirely in your browser profile
 
 Keep that folder in place. To update, export a backup, replace the files in the same folder, then click **Reload** on the Extensions page. Removing the extension deletes its local data.
 
-## Make it yours
+## 使用指南
 
-- Choose **Add shortcut** and enter a name and address. Leave the folder blank for the main grid, or enter a new or existing folder name. Choose a folder again to return home.
-- Hover over a shortcut or use **All sites** to edit or delete it. Use the arrows in **All sites** to reorder shortcuts within a folder.
-- **Settings** controls the title, four color themes, wallpaper, clock, notebook, keyboard shortcuts, link behavior, and search provider. A custom search address needs a `{q}` placeholder, for example `https://example.com/search?q={q}`.
-- To include your browser bookmarks, choose **Settings → Browser bookmarks → Connect** and grant access. In **All sites → Bookmarks**, use **+** to copy a bookmark into a shortcut. Disconnecting leaves those copies in place.
-- Choose **Todo** below the search box to add tasks or type directly in the notebook. Click task text to edit, press Enter to save or Esc to cancel. **Notes** saves as you type. A note edited in two tabs keeps the last saved text.
-- **Birthdays** shows the next birthday when you open the dashboard. February 29 is observed on February 28 in non-leap years.
+- 在 **设置 → 浏览器书签** 中点击 **连接** 并授权。主页和网站搜索会直接使用当前浏览器配置中的书签。浏览器中的更改会自动显示在主页上，无需导入。连接本身不会改动书签。
+- **全部** 显示所有支持的网页书签，**未分组** 显示直接放在书签栏、其他书签等浏览器内置目录中的网站。点击文件夹可查看其中的网站，嵌套目录会显示为「工作 / 资料」这样的路径。
+- 主页固定显示三行网站，每页最多 12 个，窄屏每页 6 个。点击下方的翻页按钮，或按 **A / ←** 查看上一页、按 **D / →** 查看下一页。数字键 1–9 打开当前页对应的网站。切换分组后从第一页开始。
+- **添加书签** 可选择保存位置，也可以新建子文件夹。通过 **管理浏览器书签 → 添加书签 → 保存并继续添加** 可连续录入。点击铅笔可编辑或移动书签，在 **全部网站** 中可用箭头调整同一文件夹内的顺序。
+- 在 **管理浏览器书签** 中按关键词或文件夹筛选，勾选后可批量删除。**全选** 包括尚未展开的匹配结果。切换筛选条件会保留选择，**清空选择** 可取消全部勾选。**确认删除会直接删除浏览器中的书签。**
+- **断开连接** 后，主页恢复显示本地快捷方式，包括以前保存的副本。未连接时的编辑只影响本地快捷方式。初始的 12 个网站不会自动写入浏览器书签。
+- 在 **设置** 中可以更改标题、主题、背景、时钟、记事本和搜索引擎。自定义搜索网址需要包含 `{q}`，例如 `https://example.com/search?q={q}`。
+- 在 **待办** 中点击文字即可编辑，按 Enter 保存，按 Esc 取消。**笔记** 自动保存，多标签页同时编辑时以最后保存的内容为准。
+- **生日提醒** 显示最近的生日。2 月 29 日的生日在平年按 2 月 28 日提醒。
 
 The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **1–9** for visible shortcuts. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
 ## Privacy and limits
 
-Dashboard data stays in extension-local storage. **Settings → Export backup** saves a plain JSON file with your shortcuts, settings, tasks, notes and birthdays. Keep it private. Restore replaces the current dashboard. Browser bookmarks and permission grants are excluded.
+Dashboard data stays in extension-local storage. **设置 → 导出备份** saves a plain JSON file with your shortcuts, settings, tasks, notes and birthdays. Keep it private. Restore replaces the current dashboard. Browser bookmarks and permission grants are excluded. Version 1 backups are upgraded on load. New version 2 backups require this release or later.
 
-The only required permission is storage. Browser bookmark access is optional and the extension only reads bookmarks. Fonts, icons and wallpaper are bundled. Searches go to your chosen provider on submission. There are no analytics, external scripts or server integrations. The original dashboard’s process controls, system sensors, Clash socket and T3 session are outside this extension.
+The only required permission is storage. Optional bookmark access lets MikanDash read and edit the current browser profile’s bookmarks directly. The connected view keeps no persistent bookmark copy. It displays HTTP and HTTPS bookmarks without embedded credentials, up to 4096 characters. Managed bookmarks are read-only. Device sync follows your browser settings. Fonts, icons and wallpaper are bundled. Searches go to your chosen provider on submission. There are no analytics, external scripts or server integrations.
 
 ## Development
 
@@ -45,4 +48,4 @@ npm run package
 
 Browser tests load the ZIP contents in isolated, temporary profiles. The bookmark test uses a separate fixture that pre-grants access, bypassing the native prompt. The distributable ZIP is **dist/MikanDash-extension.zip**.
 
-Nunito and Pirata One are distributed under the [SIL Open Font License](extension/assets/OFL.txt).
+Nunito, Pirata One and a [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) subset for the Chinese interface are bundled under the [SIL Open Font License](extension/assets/OFL.txt). Characters outside the subset use installed fonts.

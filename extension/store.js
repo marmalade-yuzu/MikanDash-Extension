@@ -1,13 +1,13 @@
-import { initial, validate } from './model.js'
+import { initial, upgradeDashboard, validate } from './model.js'
 
 export async function read() {
   const { dashboard } = await chrome.storage.local.get('dashboard')
-  return dashboard ?? initial()
+  return dashboard ? upgradeDashboard(dashboard) : initial()
 }
 
 export function subscribe(update) {
   chrome.storage.local.onChanged.addListener(({ dashboard }) => {
-    if (dashboard?.newValue) update(dashboard.newValue)
+    if (dashboard?.newValue) update(upgradeDashboard(dashboard.newValue))
   })
 }
 

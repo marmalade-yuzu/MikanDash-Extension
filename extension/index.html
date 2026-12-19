@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -17,19 +17,19 @@
         ></time>
       </div>
       <nav>
-        <button id="all" aria-label="All sites">
-          <i data-icon="grid"></i><span>All sites</span>
+        <button id="all" aria-label="全部网站">
+          <i data-icon="grid"></i><span>全部网站</span>
         </button>
-        <button id="birth" aria-label="Birthdays">
+        <button id="birth" aria-label="生日提醒">
           <i data-icon="cake"></i><span id="upcoming"></span>
         </button>
-        <button id="settings" aria-label="Settings">
-          <i data-icon="settings"></i><span>Settings</span>
+        <button id="settings" aria-label="设置">
+          <i data-icon="settings"></i><span>设置</span>
         </button>
       </nav>
     </header>
     <main>
-      <section id="launcher" aria-label="Launcher">
+      <section id="launcher" aria-label="网站导航">
         <h1>
           <img src="assets/vine.svg" alt="" /><span id="title"></span
           ><img src="assets/vine.svg" alt="" />
@@ -37,51 +37,60 @@
         <form id="search" role="search" autocomplete="off">
           <i data-icon="search"></i>
           <input id="query" type="search" maxlength="2048" required />
-          <button class="primary" aria-label="Go"><i data-icon="arrow"></i></button>
+          <button class="primary" aria-label="执行"><i data-icon="arrow"></i></button>
         </form>
-        <nav id="modes" aria-label="Search mode">
-          <button data-mode="web"><i data-icon="globe"></i>Web<kbd>Q</kbd></button>
-          <button data-mode="sites"><i data-icon="grid"></i>Sites<kbd>W</kbd></button>
-          <button data-mode="todo"><i data-icon="check"></i>Todo<kbd>E</kbd></button>
+        <nav id="modes" aria-label="搜索模式">
+          <button data-mode="web"><i data-icon="globe"></i>网页<kbd>Q</kbd></button>
+          <button data-mode="sites"><i data-icon="grid"></i>网站<kbd>W</kbd></button>
+          <button data-mode="todo"><i data-icon="check"></i>待办<kbd>E</kbd></button>
         </nav>
         <div id="links"></div>
-        <nav id="folders" aria-label="Folders"></nav>
-        <button id="addLink"><i data-icon="plus"></i>Add shortcut</button>
+        <nav id="tilePager" aria-label="网站分页">
+          <button id="prevTiles" aria-label="上一页" title="上一页" aria-controls="links">
+            <kbd>A</kbd><i data-icon="up"></i>
+          </button>
+          <span id="tilePage" role="status" aria-atomic="true"></span>
+          <button id="nextTiles" aria-label="下一页" title="下一页" aria-controls="links">
+            <i data-icon="down"></i><kbd>D</kbd>
+          </button>
+        </nav>
+        <nav id="folders" aria-label="文件夹"></nav>
+        <button id="addLink"><i data-icon="plus"></i>添加快捷方式</button>
+        <button id="bookmarkStatus" hidden><i data-icon="bookmark"></i>管理浏览器书签</button>
       </section>
 
-      <aside aria-label="Notebook">
+      <aside aria-label="记事本">
         <div class="rings"></div>
-        <nav id="pages" aria-label="Notebook pages">
-          <button data-page="tasks" aria-pressed="true"><i data-icon="list"></i>Todo</button>
-          <button data-page="notes" aria-pressed="false"><i data-icon="pen"></i>Notes</button>
+        <nav id="pages" aria-label="记事本分页">
+          <button data-page="tasks" aria-pressed="true"><i data-icon="list"></i>待办</button>
+          <button data-page="notes" aria-pressed="false"><i data-icon="pen"></i>笔记</button>
         </nav>
         <div class="paper">
           <div class="ribbon"><i data-icon="bow"></i></div>
-          <div class="date"><span id="weekday"></span><b id="day"></b><span id="month"></span></div>
+          <div class="date"><span id="month"></span><b id="day"></b><span id="weekday"></span></div>
           <section id="tasks">
             <div class="progress">
-              <progress value="0" max="1" aria-label="Completion"></progress
-              ><span id="count"></span>
+              <progress value="0" max="1" aria-label="完成进度"></progress><span id="count"></span>
             </div>
             <ul id="taskList"></ul>
-            <div id="empty"><img src="assets/bunny.svg" alt="" />Nothing to do. Nice.</div>
+            <div id="empty"><img src="assets/bunny.svg" alt="" />暂无待办，放松一下吧。</div>
             <form id="addTask" autocomplete="off">
-              <button aria-label="Add todo"><i data-icon="plus"></i></button>
+              <button aria-label="添加待办"><i data-icon="plus"></i></button>
               <input
                 id="task"
                 maxlength="300"
-                placeholder="Add a todo…"
-                aria-label="New todo"
+                placeholder="添加待办…"
+                aria-label="新待办"
                 required
               />
             </form>
-            <button id="clear">Clear done</button>
+            <button id="clear">清除已完成项</button>
           </section>
           <section id="notes" hidden>
             <textarea
               id="memo"
-              aria-label="Notes"
-              placeholder="Jot something down…"
+              aria-label="笔记"
+              placeholder="随手记点什么…"
               maxlength="50000"
             ></textarea>
             <small id="saved" role="status"></small>
@@ -91,104 +100,121 @@
     </main>
 
     <dialog id="library" aria-labelledby="libTitle">
-      <h2 id="libTitle">All sites</h2>
+      <div class="row libraryHeading">
+        <h2 id="libTitle">全部网站</h2>
+        <button id="editSites" aria-pressed="false">编辑</button>
+      </div>
       <input
         type="search"
         id="filter"
-        aria-label="Filter sites"
-        placeholder="Filter by name, website or folder…"
+        aria-label="筛选网站"
+        placeholder="按名称、域名或文件夹筛选…"
         autofocus
       />
-      <div class="row wrap" id="groups"></div>
+      <div class="row wrap libraryFilters">
+        <small id="liveNotice" hidden>更改会直接写入浏览器书签</small>
+        <select id="folderFilter" aria-label="按文件夹筛选" hidden></select>
+      </div>
+      <div class="row wrap" id="selection" hidden>
+        <label><input type="checkbox" id="selectAll" /><span id="selectLabel"></span></label>
+        <span class="right" id="selectedCount" role="status"></span>
+        <button id="clearSelection">清空选择</button>
+      </div>
       <ul id="results"></ul>
-      <button id="more">Show more</button>
-      <button class="primary" id="newSite"><i data-icon="plus"></i>Add shortcut</button>
+      <button id="more">显示更多</button>
+      <div class="row wrap" id="siteActions">
+        <button class="primary" id="newSite"><i data-icon="plus"></i>添加快捷方式</button>
+        <button class="danger right" id="deleteSelected" hidden>删除所选项</button>
+      </div>
     </dialog>
     <dialog id="shortcut" aria-labelledby="linkTitle">
-      <h2 id="linkTitle">Add shortcut</h2>
+      <h2 id="linkTitle">添加快捷方式</h2>
       <form id="linkForm" autocomplete="off">
         <label
-          >Name<input id="linkName" maxlength="60" placeholder="Shortcut name" required autofocus
+          >名称<input id="linkName" maxlength="60" placeholder="快捷方式名称" required autofocus
         /></label>
-        <label>Address<input id="url" maxlength="4096" placeholder="example.com" required /></label>
-        <label
-          >Folder<input
-            id="folder"
-            maxlength="40"
-            list="folderNames"
-            placeholder="Leave empty to pin to home"
+        <label>网址<input id="url" maxlength="4096" placeholder="example.com" required /></label>
+        <label id="localFolder"
+          >文件夹<input id="folder" maxlength="512" list="folderNames" placeholder="留空则不分组"
         /></label>
         <datalist id="folderNames"></datalist>
+        <label id="browserFolder" hidden>保存到<select id="parentFolder"></select></label>
+        <label id="createFolder" hidden
+          >新建子文件夹（可选）<input
+            id="newFolder"
+            maxlength="512"
+            placeholder="留空则保存到上面选中的位置"
+        /></label>
+        <small id="writeNotice" hidden>保存或删除会直接更改浏览器书签。</small>
         <div class="row">
-          <button type="button" class="danger" id="removeLink">Delete</button
-          ><button class="primary right">Save shortcut</button>
+          <button type="button" class="danger" id="removeLink">删除</button
+          ><button id="saveLink" class="primary right">保存快捷方式</button>
+          <button id="saveAnother" hidden>保存并继续添加</button>
         </div>
       </form>
     </dialog>
     <dialog id="birthdays" aria-labelledby="bTitle">
-      <h2 id="bTitle">Birthdays</h2>
+      <h2 id="bTitle">生日提醒</h2>
       <ul id="dates"></ul>
       <form id="birthdayForm" autocomplete="off">
         <div class="row">
-          <label>Name<input id="person" maxlength="60" required autofocus /></label>
-          <label>Month<input id="mm" type="number" min="1" max="12" required /></label>
-          <label>Day<input id="dd" type="number" min="1" max="31" required /></label>
+          <label>姓名<input id="person" maxlength="60" required autofocus /></label>
+          <label>月<input id="mm" type="number" min="1" max="12" required /></label>
+          <label>日<input id="dd" type="number" min="1" max="31" required /></label>
         </div>
         <div class="row">
-          <button type="button" id="cancelEdit">Cancel edit</button
-          ><button class="primary right" id="saveDay">Add birthday</button>
+          <button type="button" id="cancelEdit">取消编辑</button
+          ><button class="primary right" id="saveDay">添加生日</button>
         </div>
       </form>
     </dialog>
     <dialog id="options" aria-labelledby="optionsTitle">
-      <h2 id="optionsTitle">Settings</h2>
+      <h2 id="optionsTitle">设置</h2>
       <form id="preferences">
         <div class="pair">
-          <label>Dashboard title<input name="title" maxlength="32" required /></label>
-          <label>Theme<select name="theme"></select></label>
+          <label>主页标题<input name="title" maxlength="32" required /></label>
+          <label>主题<select name="theme"></select></label>
         </div>
-        <label>Web search<select name="engine"></select></label>
+        <label>搜索引擎<select name="engine"></select></label>
         <label id="custom"
-          >Search URL<input
+          >搜索网址<input
             name="template"
             maxlength="2048"
             placeholder="https://example.com/search?q={q}"
         /></label>
         <div class="pair">
-          <label><input type="checkbox" name="newTab" />Open in new tab</label>
-          <label><input type="checkbox" name="keys" />Keyboard shortcuts</label>
-          <label><input type="checkbox" name="pattern" />Wallpaper pattern</label>
-          <label><input type="checkbox" name="clock24" />24-hour time</label>
-          <label><input type="checkbox" name="notebook" />Show notebook</label>
+          <label><input type="checkbox" name="newTab" />在新标签页打开</label>
+          <label><input type="checkbox" name="keys" />键盘快捷键</label>
+          <label><input type="checkbox" name="pattern" />显示背景图案</label>
+          <label><input type="checkbox" name="clock24" />24 小时制</label>
+          <label><input type="checkbox" name="notebook" />显示记事本</label>
         </div>
-        <div class="row"><button class="primary right">Save settings</button></div>
+        <div class="row"><button class="primary right">保存设置</button></div>
       </form>
       <section id="bookmarkSettings">
         <hr />
         <div class="row">
-          <strong>Browser bookmarks</strong><button class="right" id="connect"></button>
+          <strong>浏览器书签</strong><button class="right" id="connect"></button>
         </div>
         <small
-          >Include bookmarks in Sites and All sites. MikanDash only reads them. Access changes
-          immediately.</small
+          >连接后，主页直接显示浏览器书签。添加、编辑、移动和删除都会更改当前浏览器的书签。断开后会重新显示本地快捷方式。</small
         >
       </section>
       <hr />
-      <strong>Local data</strong>
+      <strong>本地数据</strong>
       <small
-        >Back up settings, shortcuts, todos, notes and birthdays as JSON. Restoring replaces this
-        profile’s dashboard.</small
+        >备份包含设置、本地快捷方式、待办、笔记和生日。恢复会覆盖这些数据，不影响浏览器书签。</small
       >
       <div class="row">
-        <button id="backup">Export backup</button><button id="restore">Restore backup</button
+        <button id="backup">导出备份</button><button id="restore">恢复备份</button
         ><input type="file" id="file" accept=".json" hidden />
       </div>
       <details>
-        <summary>Keyboard shortcuts</summary>
+        <summary>键盘快捷键</summary>
         <p>
-          With focus on the page, press Q or / for Web, W for Sites or E for Todo. Press 1–9 to open
-          a visible shortcut. Shift+Enter opens a search in a new tab. Esc clears the search or
-          closes a dialog.
+          页面获得焦点后，按 Q 或 / 搜索网页，按 W 查找网站，按 E 添加待办。按数字键 1–9
+          打开当前页对应的网站。按 A 或 ← 查看上一页，按 D 或 → 查看下一页。按 Shift+Enter
+          在新标签页打开搜索结果，按 Esc 清空搜索框或关闭弹窗。
         </p>
       </details>
     </dialog>

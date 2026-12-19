@@ -1,10 +1,10 @@
+import { bookmarkView } from '../extension/bookmarks.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   initial,
   siteURL,
   searchURL,
-  flattenBookmarks,
   matching,
   validate,
   daysUntil,
@@ -42,25 +42,74 @@ test('search substitutes encoded queries only after the host', () => {
     'https://example.org/s/a%26b',
   )
 })
-test('bookmark paths and multi-term matching', () => {
-  const list = flattenBookmarks([
+test('starter shortcuts are ungrouped, including untouched items in older backups', () => {
+  const data = initial()
+  assert.equal(data.links.length, 12)
+  assert(data.links.every((link) => link.folder === ''))
+  data.version = 1
+  data.links[8].folder = 'Work'
+  data.links[9].folder = 'Personal'
+  data.links[10].folder = 'Tools'
+  data.links[10].name = 'Edited'
+  data.links.push({ ...data.links[8], id: 'user' })
+  validate(data)
+  assert.equal(data.links[8].folder, '')
+  assert.equal(data.links[9].folder, 'Personal')
+  assert.equal(data.links[10].folder, 'Tools')
+  assert.equal(data.links.at(-1).folder, 'Work')
+})
+test('live bookmarks keep distinct parent IDs, nested paths, empty folders and read-only items', () => {
+  const view = bookmarkView([
     {
-      title: 'Bar',
       children: [
         {
-          title: 'Work',
+          id: 'bar',
+          folderType: 'bookmarks-bar',
+          title: 'Favorites bar',
           children: [
-            { title: 'Inbox', url: 'https://mail.example.org' },
-            { title: 'Bad', url: 'javascript:alert(0)' },
+            {
+              id: 'a',
+              title: 'Work',
+              children: [
+                {
+                  id: 'b',
+                  title: '资料',
+                  children: [{ id: '1', title: 'Inbox', url: 'https://mail.example.org' }],
+                },
+                { id: '2', title: 'Bad', url: 'javascript:alert(0)' },
+              ],
+            },
+            { id: 'c', title: 'Work', children: [] },
+            { id: '3', title: '', url: 'https://example.org' },
           ],
+        },
+        {
+          id: 'managed',
+          unmodifiable: 'managed',
+          title: 'Managed',
+          children: [{ id: '4', title: 'Read only', url: 'https://example.org' }],
         },
       ],
     },
   ])
-  assert.equal(list.length, 1)
-  assert.equal(list[0].folder, 'Bar / Work')
-  assert.equal(matching(list, 'WORK mail inb').length, 1)
-  assert.deepEqual(matching(list, 'unrelated'), [])
+  assert.equal(view.defaultParent, 'bar')
+  assert.deepEqual(
+    [...view.folders],
+    [
+      ['a', 'Work'],
+      ['b', 'Work / 资料'],
+      ['c', 'Work'],
+    ],
+  )
+  assert.deepEqual(
+    view.links.map((link) => link.group),
+    ['b', '', ''],
+  )
+  assert.equal(view.links[1].name, 'example.org')
+  assert.equal(view.links[2].readOnly, true)
+  assert(!view.destinations.has('managed'))
+  assert.equal(matching(view.links, 'WORK mail inb').length, 1)
+  assert.deepEqual(matching(view.links, 'unrelated'), [])
 })
 test('calendar arithmetic handles year rollover, DST and leap birthdays', () => {
   assert(validDay(2, 29))
@@ -75,7 +124,7 @@ test('reject damaged or unsafe backups before saving', () => {
   const d = initial()
   assert.deepEqual(validate(structuredClone(d)), d)
   for (const patch of [
-    { version: 2 },
+    { version: 3 },
     { links: [d.links[0], d.links[0]] },
     { notes: 42 },
     { settings: { ...d.settings, theme: 'unknown' } },
