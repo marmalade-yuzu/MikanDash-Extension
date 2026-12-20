@@ -17,7 +17,16 @@ Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi
 Noto Sans SC:
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
-All three fonts are licensed under the SIL Open Font License, Version 1.1:
+Optional cute font (self-hosted WOFF2 subsets generated with fontTools):
+Baloo 2 (Latin)
+Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
+https://github.com/google/fonts/tree/main/ofl/baloo2
+
+ZCOOL KuaiLe (Simplified Chinese)
+Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile)
+https://github.com/google/fonts/tree/main/ofl/zcoolkuaile
+
+All five fonts are licensed under the SIL Open Font License, Version 1.1:
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

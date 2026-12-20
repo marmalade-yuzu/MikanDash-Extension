@@ -75,7 +75,55 @@ try {
     await page.evaluate(() => chrome.permissions.contains({ permissions: ['bookmarks'] })),
     false,
   )
+  assert(await page.isHidden('[data-mode=chat]'))
+  await key('r')
+  assert.equal(await page.getAttribute('[data-mode=web]', 'aria-pressed'), 'true')
   await page.screenshot({ path: 'dist/dashboard.png' })
+  await click('#settings')
+  assert.equal(await page.inputValue('[name=language]'), 'zh-CN')
+  assert.equal(await page.inputValue('[name=font]'), 'classic')
+  await page.selectOption('[name=language]', 'en')
+  await page.selectOption('[name=font]', 'cute')
+  await click('#preferences .primary')
+  await wait('html[lang=en] body[data-font=cute]')
+  await page.reload()
+  await wait('html[lang=en] body[data-font=cute]')
+  assert.equal(await page.getAttribute('#query', 'placeholder'), 'Search Google…')
+  assert.equal(await page.getAttribute('#settings', 'aria-label'), 'Settings')
+  assert.equal(await page.textContent('#addLink'), 'Add shortcut')
+  // The language switcher includes native names in both locales.
+  const chinese = await page.evaluate(() =>
+    [...document.body.querySelectorAll('*:not(script)')].flatMap((node) => {
+      if (node.closest('[lang=zh-CN],label:has([name=language])')) return []
+      return [...node.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.data)
+        .concat(['aria-label', 'title', 'placeholder'].map((a) => node.getAttribute(a)))
+        .filter((s) => s && /[\p{Script=Han}]/u.test(s))
+    }),
+  )
+  assert.deepEqual(chinese, [])
+  await click('#all')
+  await wait('#results [aria-label="Edit YouTube"]')
+  await key('Escape')
+  await click('#settings')
+  await page.selectOption('[name=language]', 'zh-CN')
+  await click('#preferences .primary')
+  await wait('html[lang=zh-CN] body[data-font=cute]')
+  assert.deepEqual(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return ['Baloo', 'KuaiLe'].map((name) =>
+        [...document.fonts].some((f) => f.family === name && f.status === 'loaded'),
+      )
+    }),
+    [true, true],
+  )
+  assert.equal(await page.textContent('#addLink'), '添加快捷方式')
+  await click('#settings')
+  await page.selectOption('[name=font]', 'classic')
+  await click('#preferences .primary')
+  await wait('body[data-font=classic]')
   for (const width of [320, 390, 768, 970, 1100, 1440, 1920]) {
     await page.setViewportSize({ width, height: 850 })
     assert(
@@ -752,6 +800,8 @@ try {
   await page.setViewportSize({ width: 1366, height: 820 })
   await page.bringToFront()
   const chatTab = '[data-page=chat]'
+  const chatMode = '[data-mode=chat]'
+  const { promise: lanProbe, resolve: releaseProbe } = Promise.withResolvers()
   const calls = []
   let paired = false
   let lanOnly = false
@@ -789,14 +839,24 @@ try {
       messages.push({ role: 'user', text: body.message })
       return route.fulfill({ json: { chat: 'handle', path: threadPath } })
     }
-    if (!body.chat) return route.fulfill({ json: { ready: true } })
+    if (!body.chat) {
+      if (lanOnly) await lanProbe
+      return route.fulfill({ json: { ready: true } })
+    }
     checks++
     if (checks === 1) return route.fulfill({ json: { messages, state: 'running' } })
     if (turns === 1) messages.push({ role: 'assistant', text: '<b>Hello</b> from T3' })
     return route.fulfill({ json: { messages, state: turns === 1 ? 'completed' : 'waiting' } })
   })
   assert.equal(await page.locator('#pages button:visible').count(), 3)
-  await page.click(chatTab)
+  assert(await page.isVisible(chatMode))
+  await page.fill('#query', 'web draft')
+  await page.click('h1')
+  await page.keyboard.press('r')
+  assert.equal(await page.getAttribute(chatMode, 'aria-pressed'), 'true')
+  assert.equal(await page.inputValue('#query'), '')
+  assert.equal(await page.getAttribute('#query', 'maxlength'), '4000')
+  assert(await page.locator('#query').evaluate((el) => el === document.activeElement))
   await page.waitForSelector('#chatRetry')
   assert.match(await page.textContent('#chatStatus'), /配对/)
   assert.equal(await page.getAttribute('#chatOpen', 'href'), 'https://' + host + ':8444/')
@@ -822,6 +882,14 @@ try {
   })
   await page.fill('#chatInput', 'hello')
   await page.waitForSelector('#chatSend:enabled')
+  await page.fill('#query', 'continue')
+  await page.press('#query', 'Enter')
+  assert.equal(await page.inputValue('#query'), 'continue')
+  assert.equal(turns, 0)
+  await page.click('[data-mode=web]')
+  assert.equal(await page.inputValue('#query'), 'web draft')
+  await page.click(chatMode)
+  assert.equal(await page.inputValue('#query'), 'continue')
   await page.click('[data-page=notes]')
   assert.equal(await page.inputValue('#memo'), 'draft')
   await page.click(chatTab)
@@ -840,8 +908,10 @@ try {
   await page.waitForSelector('#chatLog p:nth-child(2)')
   assert.equal(await page.textContent('#chatLog p:last-child'), '<b>Hello</b> from T3')
   assert.equal(await page.locator('#chatLog b').count(), 0)
-  await page.fill('#chatInput', 'continue')
-  await page.click('#chatSend')
+  await page.click('[data-page=notes]')
+  await page.click('#search button')
+  assert(await page.isVisible('#chat'))
+  assert.equal(await page.inputValue('#query'), '')
   await page.waitForSelector('#chatRetry')
   assert.match(await page.textContent('#chatStatus'), /确认/)
   assert.deepEqual(
@@ -854,17 +924,54 @@ try {
       .locator('#chat')
       .evaluate((n) => n.scrollWidth <= n.clientWidth && n.scrollHeight <= n.clientHeight),
   )
+  await page.click('#settings')
+  await page.selectOption('[name=language]', 'en')
+  await page.selectOption('[name=font]', 'cute')
+  await page.uncheck('[name=notebook]')
+  await page.click('#preferences .primary')
+  await page.waitForSelector('html[lang=en] body[data-font=cute]')
+  assert.match(await page.textContent('#chatStatus'), /confirm/)
+  assert.equal(await page.getAttribute('#query', 'placeholder'), 'Ask T3 Code…')
+  await page.click('[data-mode=web]')
+  assert(await page.isHidden('aside'))
+  assert.equal(await page.locator('#modes button:visible').count(), 3)
+  await page.click(chatMode)
+  assert(await page.isVisible('aside'))
+  await page.click('#settings')
+  await page.check('[name=notebook]')
+  await page.click('#preferences .primary')
+  await page.waitForSelector('[data-mode=todo]')
+  await page.evaluate(() => document.fonts.ready)
+  assert.equal(
+    await page
+      .locator('#modes button')
+      .evaluateAll((els) => new Set(els.map((el) => el.offsetTop)).size),
+    1,
+  )
+  assert(
+    await page
+      .locator('h1')
+      .evaluate((el) => el.clientHeight < 2 * parseFloat(getComputedStyle(el).fontSize)),
+  )
   lanOnly = true
   await page.click('#chatNew')
-  await page.fill('#chatInput', 'lost')
-  await page.waitForSelector('#chatSend:enabled')
-  assert.equal(await page.getAttribute('#chatOpen', 'href'), 'https://192.168.0.17:8444/')
-  await page.click('#chatSend')
+  await page.fill('#query', 'lost')
+  await page.press('#query', 'Enter')
+  await page.waitForSelector('#chatSend:disabled')
+  assert.equal(await page.inputValue('#chatInput'), 'lost')
+  assert.equal(await page.inputValue('#query'), '')
+  assert.equal(turns, 2)
+  releaseProbe()
   await page.waitForSelector('#chatRetry')
+  assert.equal(await page.getAttribute('#chatOpen', 'href'), 'https://192.168.0.17:8444/')
   assert.equal(await page.inputValue('#chatInput'), 'lost')
   assert.equal(calls.filter((c) => c.body.message === 'lost').length, 1)
+  await page.fill('#query', 'private prompt')
   await page.evaluate(() => chrome.storage.local.remove('syncDevice'))
   await page.waitForSelector(chatTab, { state: 'hidden' })
+  assert(await page.isHidden(chatMode))
+  assert.equal(await page.getAttribute('[data-mode=web]', 'aria-pressed'), 'true')
+  assert.equal(await page.inputValue('#query'), 'web draft')
   assert(await page.isVisible('#tasks'))
   assert.equal(await page.inputValue('#chatInput'), '')
   console.log('T3 session, chat, follow-ups, pause, errors and disconnect passed')

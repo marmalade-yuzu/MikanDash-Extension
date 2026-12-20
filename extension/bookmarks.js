@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { siteURL, ValidationError } from './model.js'
 
 // Derived from getTree() for this page only. Browser IDs, not folder names,
@@ -6,7 +7,11 @@ export function bookmarkView([root]) {
   const links = []
   const folders = new Map()
   const destinations = new Map()
-  const rootLabels = { 'bookmarks-bar': '书签栏', other: '其他书签', mobile: '移动设备书签' }
+  const rootLabels = {
+    'bookmarks-bar': t('书签栏'),
+    other: t('其他书签'),
+    mobile: t('移动设备书签'),
+  }
   let defaultParent, barId
 
   function visit(node, path, rootName, locked) {
@@ -16,7 +21,7 @@ export function bookmarkView([root]) {
     if (!readOnly) destinations.set(node.id, [rootName, path].filter(Boolean).join(' / '))
     for (const child of node.children) {
       if (child.children) {
-        const name = child.title.trim() || '未命名文件夹'
+        const name = child.title.trim() || t('未命名文件夹')
         visit(child, [path, name].filter(Boolean).join(' / '), rootName, readOnly)
         continue
       }
@@ -44,7 +49,7 @@ export function bookmarkView([root]) {
       container.folderType === 'bookmarks-bar' || (!container.folderType && container.id === '1')
     if (!container.unmodifiable && (!defaultParent || bar)) defaultParent = container.id
     if (!container.unmodifiable && bar) barId = container.id
-    const label = rootLabels[container.folderType] || (bar ? '书签栏' : container.title)
+    const label = rootLabels[container.folderType] || (bar ? t('书签栏') : container.title)
     visit(container, '', label, false)
   }
   return { links, folders, destinations, defaultParent, barId }
@@ -60,11 +65,11 @@ async function checkCurrent(link) {
     siteURL(node.url) !== link.url ||
     (node.title.trim() || new URL(node.url).hostname) !== link.name
   )
-    throw new ValidationError('书签已在别处更改，请刷新后再试。')
+    throw new ValidationError(t('书签已在别处更改，请刷新后再试。'))
 }
 
 export async function saveBookmark(link, name, url, parentId, newFolder) {
-  if (!parentId) throw new ValidationError('请选择可写入的书签文件夹。')
+  if (!parentId) throw new ValidationError(t('请选择可写入的书签文件夹。'))
   if (link) await checkCurrent(link)
   if (newFolder) {
     const folder = await chrome.bookmarks.create({ parentId, title: newFolder })
@@ -87,7 +92,7 @@ export async function reorderBookmark(link, neighbor, offset) {
     index < 0 ||
     (link.parentId === neighbor.parentId && (current < 0 || Math.sign(index - current) !== offset))
   )
-    throw new ValidationError('书签顺序已在别处更改，请重试。')
+    throw new ValidationError(t('书签顺序已在别处更改，请重试。'))
   // The insertion index refers to the list before the original is removed.
   await chrome.bookmarks.move(link.id, {
     parentId: neighbor.parentId,
@@ -146,7 +151,7 @@ export async function listServerApps(host) {
     if (!response.ok) throw Error()
     return serverApps((await response.json()).checks, host)
   } catch {
-    throw new ValidationError('无法读取 Mac 应用，请检查 Tailscale 连接和网站权限。')
+    throw new ValidationError(t('无法读取 Mac 应用，请检查 Tailscale 连接和网站权限。'))
   }
 }
 

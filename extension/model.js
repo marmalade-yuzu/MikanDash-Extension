@@ -9,6 +9,8 @@ export const themes = ['Plum', 'Midnight', 'Forest', 'Rose']
 export const defaults = {
   title: 'MikanDash',
   theme: 'Plum',
+  language: 'zh-CN',
+  font: 'classic',
   engine: 'Google',
   template: '',
   newTab: false,
@@ -50,6 +52,14 @@ export function initial() {
 
 // Only move untouched starter shortcuts. User-created folders may have the same names.
 export function upgradeDashboard(data) {
+  if (
+    (data?.version === 1 || data?.version === 2) &&
+    data.settings &&
+    typeof data.settings === 'object'
+  ) {
+    if (data.settings.language === undefined) data.settings.language = defaults.language
+    if (data.settings.font === undefined) data.settings.font = defaults.font
+  }
   if (data?.version !== 1 || !Array.isArray(data.links)) return data
   const starters = initial().links
   const oldFolders = ['Work', 'Work', 'Tools', 'Tools']
@@ -123,6 +133,7 @@ export function validate(data) {
   const s = data.settings
   const string = (v, max, empty = false) =>
     typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0)
+  check(['zh-CN', 'en'].includes(s.language) && ['classic', 'cute'].includes(s.font))
   if (s.layout !== undefined) {
     check([3, 4, 5].includes(s.layout?.columns) && [2, 3, 4, 5].includes(s.layout?.rows))
   }

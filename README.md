@@ -13,6 +13,10 @@ A gothic new-tab launcher and notebook. Use it locally in one browser profile, o
 
 Keep that folder in place. To update, export a backup, replace the files in the same folder, then click **Reload** on the Extensions page. Removing the extension deletes its local data.
 
+## Language and font
+
+Open **设置 → 语言 / Language**, select **English** or **简体中文**, then save. Choose **Classic** (经典) or **Cute & rounded** (可爱圆体) separately under **Font** (字体). Both fonts work offline. Existing profiles start with Simplified Chinese and Classic. These preferences are local to each browser profile and included in backups.
+
 ## 使用指南
 
 - 在 **设置 → 浏览器书签** 中点击 **连接** 并授权。主页和网站搜索会直接使用当前浏览器配置中的书签。浏览器中的更改会自动显示在主页上，无需导入。连接本身不会改动书签。
@@ -24,17 +28,20 @@ Keep that folder in place. To update, export a backup, replace the files in the 
 - 在 **管理浏览器书签** 中可直接拖动书签，或用上下箭头调整同一文件夹内的顺序。连接浏览器后，在主页和管理窗口调整顺序都会更改真实书签。拖到其他文件夹的书签上会先询问是否移动。未连接时只调整本地快捷方式。
 - 在 **管理浏览器书签** 中按关键词或文件夹筛选，勾选后可批量删除。**全选** 包括尚未展开的匹配结果。切换筛选条件会保留选择，**清空选择** 可取消全部勾选。**确认删除会直接删除浏览器中的书签。**
 - **断开连接** 后，主页恢复显示本地快捷方式，包括以前保存的副本。未连接时的编辑只影响本地快捷方式。初始的 12 个网站不会自动写入浏览器书签。
-- 在 **设置** 中可以更改标题、主题、背景、时钟、记事本和搜索引擎。自定义搜索网址需要包含 `{q}`，例如 `https://example.com/search?q={q}`。
+- 在 **设置** 中可以选择简体中文或英文界面，并在经典和可爱圆体之间切换。还可以更改标题、主题、背景、时钟、记事本和搜索引擎。自定义搜索网址需要包含 `{q}`，例如 `https://example.com/search?q={q}`。
 - 在 **待办** 中点击文字即可编辑，按 Enter 保存，按 Esc 取消。**笔记** 自动保存，多标签页同时编辑时以最后保存的内容为准。
 - **生日提醒** 显示最近的生日。2 月 29 日的生日在平年按 2 月 28 日提醒。
 
-The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites and **E** for Todo. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
+The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **R** for T3 after pairing your Mac. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
 ## T3 Code
 
+Once paired, select **T3** below the search bar or press **R**. Enter or the arrow sends your prompt to the same conversation as the notebook. If the notebook is hidden, T3 mode shows it temporarily. Web searches and T3 prompts keep separate drafts. If the notebook already has a draft, the new text stays in the search bar. If delivery fails, check the notebook and T3 before resending.
+
 配对 MikanSync 后，记事本的 **待办** 和 **笔记** 下方会出现第三个标签 **T3 Code**。请使用支持 `/api/sync/t3` 的新版 Mac 面板。打开该页时，扩展先检查 Tailscale，再尝试局域网。如果提示配对，点击 **打开 T3 ↗**，在同一浏览器配置中完成 T3 配对，返回后点击 **重试**。
 
-- 按 Enter 发送文字，Shift+Enter 换行。第一条消息使用 Mac 上 T3 的默认模型和权限创建新对话。后续消息在同一对话中继续。点击 **打开 T3 ↗** 查看完整记录或处理确认请求。
+- 在主页搜索框下选择 **T3** 或按 **R**，输入消息后按 Enter 或点击箭头。回复会显示在记事本中。搜索词和 T3 草稿分开保留。如果记事本已有草稿，新消息会留在搜索框中。
+- 在记事本中按 Enter 发送文字，Shift+Enter 换行。第一条消息使用 Mac 上 T3 的默认模型和权限创建新对话。后续消息在同一对话中继续。点击 **打开 T3 ↗** 查看完整记录或处理确认请求。
 - 切换记事本分页时会保留草稿和对话。点击 **新对话** 或重新加载页面可重新开始。T3 保留已发送的对话，扩展不会将聊天记录加入备份或记事本同步。
 - 对话绑定到首次发送时的 T3 浏览器会话和地址。如果网络中断，扩展不会自动重发消息。请先在 T3 中检查发送状态。
 
@@ -71,4 +78,4 @@ npm run package
 
 Browser tests load the ZIP contents in isolated, temporary profiles. The bookmark and sync fixtures pre-grant access, bypassing the native prompt. Sync tests use a simulated notebook and never write to a real server. The distributable ZIP is **dist/MikanDash-extension.zip**.
 
-The [bundled brand paths](extension/brands.js) use Simple Icons under [CC0](extension/assets/ICON-LICENSE.md). Nunito, Pirata One and a [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) subset for the Chinese interface are bundled under the [SIL Open Font License](extension/assets/OFL.txt). Characters outside the subset use installed fonts.
+The [bundled brand paths](extension/brands.js) use Simple Icons under [CC0](extension/assets/ICON-LICENSE.md). Nunito, Pirata One, [Baloo 2](https://github.com/google/fonts/tree/main/ofl/baloo2), [ZCOOL KuaiLe](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile) and a [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) subset for the Chinese interface are bundled under the [SIL Open Font License](extension/assets/OFL.txt). Characters outside the subset use installed fonts.

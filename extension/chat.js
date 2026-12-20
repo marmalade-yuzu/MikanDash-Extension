@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 // Only probe a second origin before starting a thread. T3 binds the handle to
 // one browser session, and retrying an ambiguous send could create two turns.
 async function request(device, host, body, signal) {
@@ -38,21 +39,26 @@ export function notebookChat() {
   const open = $('#chatOpen')
   const log = $('#chatLog')
   const status = $('#chatStatus')
-  let device, host, handle, timer, controller
-  let state = 'idle'
+  let device, host, handle, timer, controller, connecting
+  let state = 'idle',
+    statusKey = ''
   const visible = () => !document.hidden && !$('#chat').hidden && !$('aside').hidden
 
   function controls() {
     send.disabled = state !== 'ready' || !input.value.trim()
     input.readOnly = state === 'sending'
     retry.hidden = state !== 'error'
-    retry.textContent = handle ? '检查回复' : '重试'
+    retry.textContent = t(handle ? '检查回复' : '重试')
     fresh.hidden = !handle
     fresh.disabled = state === 'sending'
   }
   function update(next, text) {
     state = next
-    status.textContent = text
+    statusKey = text
+    localize()
+  }
+  function localize() {
+    status.textContent = t(statusKey)
     controls()
   }
   function link(hostname, path = '/') {
@@ -146,7 +152,7 @@ export function notebookChat() {
   function refresh() {
     clearTimeout(timer)
     if (!device || !visible()) return
-    if (state === 'idle') probe(controller.signal)
+    if (state === 'idle') connecting = probe(controller.signal)
     else if (state === 'pending') turn(controller.signal)
   }
   function connect(next) {
@@ -154,8 +160,27 @@ export function notebookChat() {
     device = next
     reset()
   }
+  // Hand off to the same composer and session. Only a fresh submission can
+  // wait for the initial connection. Retry never sends a pending draft.
+  function fromBar(text) {
+    if (!device || !visible()) return '请先配对 Mac。'
+    if (input.value) return '请先处理记事本中的草稿。新消息仍在搜索栏中。'
+    if (state !== 'ready' && state !== 'connecting' && state !== 'error')
+      return '请等待 T3 回复后再发送。'
+    input.value = text
+    controls()
+    const signal = controller.signal
+    const submit = () => {
+      if (!signal.aborted && input.value === text && !send.disabled) form.requestSubmit()
+    }
+    if (state === 'connecting') connecting.then(submit)
+    else submit()
+  }
   document.addEventListener('visibilitychange', refresh)
-  retry.onclick = () => (handle ? turn(controller.signal) : probe(controller.signal))
+  retry.onclick = () => {
+    if (handle) turn(controller.signal)
+    else connecting = probe(controller.signal)
+  }
   fresh.onclick = reset
   input.oninput = controls
   input.onkeydown = (event) => {
@@ -167,5 +192,5 @@ export function notebookChat() {
     event.preventDefault()
     if (!send.disabled && device) turn(controller.signal, input.value.trim())
   }
-  return { connect, refresh }
+  return { connect, refresh, fromBar, localize }
 }

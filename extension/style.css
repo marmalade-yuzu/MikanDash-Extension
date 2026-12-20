@@ -13,6 +13,17 @@
   font-weight: 400 650;
   font-display: swap;
 }
+@font-face {
+  font-family: Baloo;
+  src: url(assets/baloo.woff2) format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: KuaiLe;
+  src: url(assets/kuaile.woff2) format('woff2');
+  font-display: swap;
+}
 * {
   box-sizing: border-box;
 }
@@ -42,6 +53,19 @@ body {
     var(--chinese);
   font-synthesis: none;
   color-scheme: dark;
+}
+body[data-font='cute'] {
+  font-family: Baloo, KuaiLe, var(--chinese);
+}
+body[data-font='cute'] :is(h1, #day, kbd, h2) {
+  font-family: inherit;
+  font-weight: 800;
+}
+body[data-font='cute'] h1 {
+  letter-spacing: -0.045em;
+}
+body[data-font='cute'] #day {
+  line-height: 1.15;
 }
 body[data-theme='Midnight'] {
   --base: #101929;
@@ -1083,6 +1107,9 @@ li small {
     font-size: clamp(40px, 11vw, 58px);
     margin-bottom: 22px;
   }
+  body[data-font='cute'] h1 {
+    font-size: clamp(31px, 10vw, 58px);
+  }
   h1 img {
     width: 18%;
   }
@@ -1103,7 +1130,7 @@ li small {
     margin-bottom: 20px;
   }
   #modes button {
-    padding: 6px 9px;
+    padding: 6px clamp(4px, 1.6vw, 9px);
     gap: 5px;
   }
   #search {
@@ -1132,6 +1159,11 @@ li small {
   .pair {
     grid-template-columns: 1fr;
   }
+  #linkForm .row,
+  #options .row,
+  #birthdayForm .row:last-child {
+    flex-wrap: wrap;
+  }
   #birthdayForm input[type='number'] {
     width: 61px;
   }
@@ -1155,6 +1187,12 @@ li small {
   #siteActions > button {
     flex: 1;
     white-space: nowrap;
+  }
+}
+@media (max-width: 370px) {
+  #modes:has([data-mode='chat']:not([hidden])) button {
+    gap: 3px;
+    padding-inline: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

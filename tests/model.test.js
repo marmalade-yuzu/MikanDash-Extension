@@ -215,3 +215,20 @@ test('favicon masks preserve silhouettes and contrast on light and dark backgrou
   assert.equal(mask(clear, clear), undefined)
   assert.equal(mask(light, light), undefined)
 })
+
+test('language and font default independently in older backups and reject unsupported values', () => {
+  const old = initial()
+  delete old.settings.language
+  delete old.settings.font
+  const settings = validate(old).settings
+  assert.equal(settings.language, 'zh-CN')
+  assert.equal(settings.font, 'classic')
+  for (const language of ['en', 'zh-CN']) {
+    for (const font of ['cute', 'classic']) {
+      const saved = { ...settings, language, font }
+      assert.deepEqual(validate({ ...old, settings: saved }).settings, saved)
+    }
+  }
+  for (const bad of [{ language: 'unsupported' }, { font: 42 }])
+    assert.throws(() => validate({ ...old, settings: { ...settings, ...bad } }))
+})
