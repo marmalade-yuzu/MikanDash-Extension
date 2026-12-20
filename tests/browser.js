@@ -26,6 +26,30 @@ async function launcherLayout(page) {
     }),
   )
 }
+async function checkHeading(page, singleLine = true) {
+  const metrics = await page.evaluate(async () => {
+    await document.fonts.ready
+    const title = document.querySelector('#title')
+    const style = getComputedStyle(title)
+    const [left, right] = [...document.querySelectorAll('h1 img')].map((img) =>
+      img.getBoundingClientRect(),
+    )
+    const box = title.getBoundingClientRect()
+    return {
+      lines: Math.round(box.height / parseFloat(style.lineHeight)),
+      fits:
+        title.scrollWidth <= title.clientWidth + 1 &&
+        left.right < box.left &&
+        box.right < right.left,
+      centered: Math.abs(left.width - right.width) < 1 && left.width > 0,
+      size: parseFloat(style.fontSize),
+    }
+  })
+  assert(metrics.fits && metrics.centered && metrics.size >= 20, JSON.stringify(metrics))
+  if (singleLine)
+    assert.equal(metrics.lines, 1, 'Title wrapped at ' + page.viewportSize().width + 'px')
+}
+
 async function dashboard() {
   const p = await ctx.newPage()
   p.setDefaultTimeout(5000)
@@ -79,6 +103,16 @@ try {
   await key('r')
   assert.equal(await page.getAttribute('[data-mode=web]', 'aria-pressed'), 'true')
   await page.screenshot({ path: 'dist/dashboard.png' })
+  async function setTitle(name) {
+    await click('#settings')
+    await fill('[name=title]', name)
+    await click('#preferences .primary')
+    await page.waitForFunction((value) => document.title === value, name)
+  }
+  await setTitle('1Van？！')
+  assert.equal(await page.textContent('#title'), '1Van?!')
+  await checkHeading(page)
+  await setTitle('MikanDash')
   await click('#settings')
   assert.equal(await page.inputValue('[name=language]'), 'zh-CN')
   assert.equal(await page.inputValue('[name=font]'), 'classic')
@@ -91,6 +125,26 @@ try {
   assert.equal(await page.getAttribute('#query', 'placeholder'), 'Search Google…')
   assert.equal(await page.getAttribute('#settings', 'aria-label'), 'Settings')
   assert.equal(await page.textContent('#addLink'), 'Add shortcut')
+  for (const width of [320, 600, 966, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 820 })
+    await checkHeading(page)
+    assert.equal(await page.textContent('#title em'), 'Dash')
+  }
+  await setTitle('1Van？！')
+  await checkHeading(page)
+  assert.equal(await page.textContent('#title'), '1Van?!')
+  await click('#settings')
+  assert.equal(await page.inputValue('[name=title]'), '1Van？！')
+  await key('Escape')
+  await setTitle('欢迎回来，Mikan！')
+  await checkHeading(page)
+  await page.setViewportSize({ width: 320, height: 820 })
+  await checkHeading(page)
+  await setTitle('W'.repeat(32))
+  await checkHeading(page, false)
+  assert.equal(await page.textContent('#title'), 'W'.repeat(32))
+  await setTitle('MikanDash')
+  await page.setViewportSize({ width: 1366, height: 820 })
   // The language switcher includes native names in both locales.
   const chinese = await page.evaluate(() =>
     [...document.body.querySelectorAll('*:not(script)')].flatMap((node) => {

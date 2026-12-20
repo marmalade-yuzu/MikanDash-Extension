@@ -1026,6 +1026,19 @@ $('#file').onchange = async (e) => {
   notify(t('已恢复备份。'))
 }
 
+// Measure the actual glyphs once per font or title change. CSS uses this
+// width in em to fit the available space as the launcher resizes.
+const heading = $('#title')
+function measureTitle() {
+  heading.style.maxWidth = 'none'
+  heading.style.fontSize = '100px'
+  const width = heading.getBoundingClientRect().width / 100
+  heading.style.removeProperty('font-size')
+  heading.style.removeProperty('max-width')
+  heading.style.setProperty('--title-ems', Math.max(1, width))
+}
+document.fonts.addEventListener('loadingdone', measureTitle)
+
 function renderSettings() {
   const s = data.settings
   const { columns, rows } = s.layout ?? { columns: 4, rows: 3 }
@@ -1036,10 +1049,13 @@ function renderSettings() {
   $('#links').style.setProperty('--rows', rows)
   updateCapacity()
   document.title = s.title
-  const split = s.title.match(/^(.+?)([A-Z][a-z]+)$/)
-  $('#title').replaceChildren(split ? split[1] : s.title, el('em', split?.[2] || ''))
   document.body.dataset.theme = s.theme
   document.body.dataset.font = s.font
+  // Use the display font’s compact punctuation without changing the saved title.
+  const display = s.title.replaceAll('？', '?').replaceAll('！', '!')
+  const split = display.match(/^(.+?)([A-Z][a-z]+)$/)
+  heading.replaceChildren(split ? split[1] : display, el('em', split?.[2] || ''))
+  measureTitle()
   document.body.classList.toggle('pattern', s.pattern)
   document.body.classList.toggle('keys', s.keys)
   $('[data-mode="todo"]').hidden = !s.notebook

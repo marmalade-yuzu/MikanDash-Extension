@@ -61,8 +61,8 @@ body[data-font='cute'] :is(h1, #day, kbd, h2) {
   font-family: inherit;
   font-weight: 800;
 }
-body[data-font='cute'] h1 {
-  letter-spacing: -0.045em;
+body[data-font='cute'] #title {
+  letter-spacing: -0.02em;
 }
 body[data-font='cute'] #day {
   line-height: 1.15;
@@ -243,6 +243,7 @@ main {
   text-align: center;
 }
 h1 {
+  container-type: inline-size;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -250,9 +251,16 @@ h1 {
   font:
     400 clamp(56px, 5.5vw, 80px)/1.08 Pirata,
     var(--chinese);
-  letter-spacing: -1px;
   margin: 0 auto 30px;
   text-shadow: 0 3px 8px #130b242e;
+}
+#title {
+  flex: none;
+  max-width: 76%;
+  /* The vines give up space first. Balance very long names at a readable size. */
+  font-size: clamp(max(20px, 0.42em), calc(74cqi / var(--title-ems, 1)), 1em);
+  letter-spacing: -0.0125em;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 h1 em {
@@ -260,6 +268,7 @@ h1 em {
   color: var(--accent);
 }
 h1 img {
+  min-width: 0;
   width: 20%;
   max-width: 135px;
 }
@@ -1106,9 +1115,6 @@ li small {
   h1 {
     font-size: clamp(40px, 11vw, 58px);
     margin-bottom: 22px;
-  }
-  body[data-font='cute'] h1 {
-    font-size: clamp(31px, 10vw, 58px);
   }
   h1 img {
     width: 18%;
