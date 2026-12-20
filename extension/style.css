@@ -304,7 +304,7 @@ kbd {
   padding: 0 4px;
 }
 #links {
-  --columns: 4;
+  --columns: var(--desktop-columns, 4);
   --rows: 3;
   --tile-height: 61px;
   display: grid;
@@ -323,7 +323,7 @@ kbd {
 #links > div {
   position: relative;
 }
-#links a {
+#links :is(a, .layoutTile) {
   display: flex;
   justify-content: flex-start;
   gap: 10px;
@@ -333,11 +333,33 @@ kbd {
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   border: 1px solid var(--edge);
 }
+#links .layoutTile {
+  min-width: 0;
+  cursor: grab;
+  user-select: none;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+#links .layoutTile > * {
+  pointer-events: none;
+}
+#links .layoutTile:disabled {
+  cursor: default;
+}
+#links .layoutTile.dragging,
+#results .dragging {
+  opacity: 0.4;
+}
+#links .layoutTile:where(:enabled):hover,
 #links a:hover {
   border-color: var(--accent);
   background: var(--surface);
 }
-#links a span,
+#links .layoutTile:is([aria-pressed='true'], .dropTarget) {
+  background: color-mix(in srgb, var(--accent) 22%, var(--dark));
+  border: 2px solid var(--pink);
+}
+#links :is(a, .layoutTile) span,
 #results span,
 #results small {
   overflow: hidden;
@@ -352,7 +374,7 @@ kbd {
   border: none;
   opacity: 0.5;
 }
-#links button {
+#links > div button {
   position: absolute;
   top: 0;
   right: 0;
@@ -362,7 +384,7 @@ kbd {
   background: var(--dark);
   border-radius: 9px;
 }
-#links button svg {
+#links > div button svg {
   width: 14px;
   height: 14px;
 }
@@ -432,11 +454,35 @@ kbd {
 #folders button {
   overflow-wrap: anywhere;
 }
-#addLink,
-#bookmarkStatus {
+#linkActions button {
   color: var(--light);
   font-size: 14px;
   margin-top: 12px;
+}
+#layoutTools {
+  color: var(--light);
+  font-size: 14px;
+  margin-top: 12px;
+}
+#layoutTools .row {
+  justify-content: center;
+}
+#layoutTools label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 6px;
+}
+#layoutTools select {
+  width: auto;
+  padding: 6px 8px;
+  cursor: pointer;
+  color: var(--text);
+}
+#moveHint {
+  margin-top: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 aside {
   --ink: #3b2d44;
@@ -814,6 +860,17 @@ hr {
 #selectedCount {
   color: var(--accent);
 }
+#results li[draggable='true'] label {
+  cursor: grab;
+}
+#results li[draggable='true'] input {
+  cursor: pointer;
+}
+#results li.dropTarget {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--pink);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 #results label {
   width: 100%;
   border-radius: 10px;
@@ -876,12 +933,27 @@ li small {
   max-width: 90%;
   width: max-content;
 }
+@media (min-width: 601px) {
+  #links.compactTiles :is(a, .layoutTile) {
+    flex-direction: column;
+    justify-content: center;
+    padding: 3px 5px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  #links.compactTiles span {
+    max-width: 100%;
+  }
+  #links.compactTiles .monogram {
+    line-height: 1;
+  }
+}
 @media (max-width: 1100px) {
   #links {
     --tile-height: 55px;
     gap: 8px;
   }
-  #links a {
+  #links :is(a, .layoutTile) {
     font-size: 14px;
     padding: 0 9px;
     gap: 6px;
@@ -929,10 +1001,13 @@ li small {
   h1 img {
     width: 18%;
   }
+  #layoutTools #columnControl {
+    display: none;
+  }
   #links {
     --columns: 2;
   }
-  #links a {
+  #links :is(a, .layoutTile) {
     padding-left: 14px;
     gap: 10px;
   }

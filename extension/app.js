@@ -163,6 +163,117 @@ let pageSize = gridCapacity()
 let tilePage = 0
 let visibleTiles = []
 
+// Layout changes are local. Tile moves use the same backing store as the library.
+let arranging = false
+let picked = null
+let dragging = null
+
+function setArranging(enabled) {
+  arranging = enabled
+  picked = dragging = null
+  $('#layoutTools').hidden = !enabled
+  $('#linkActions').hidden = enabled
+  renderTiles(tilePage)
+  $(enabled ? '#finishLayout' : '#arrange').focus({ preventScroll: true })
+}
+$('#arrange').onclick = () => setArranging(true)
+$('#finishLayout').onclick = () => setArranging(false)
+for (const field of [$('#columns'), $('#rows')]) {
+  field.onchange = () => {
+    const layout = { columns: Number($('#columns').value), rows: Number($('#rows').value) }
+    return change((d) => {
+      d.settings.layout = layout
+    })
+  }
+}
+
+function updateMoveHint() {
+  if (picked && !sites().some((item) => item.id === picked.id)) picked = null
+  for (const tile of all('#links .layoutTile'))
+    tile.setAttribute('aria-pressed', tile.dataset.id === picked?.id)
+  $('#moveHint').textContent = picked
+    ? '已选「' + picked.name + '」，点击目标位置，可先翻页。按 Esc 取消。'
+    : '拖动卡片，或依次点击两张卡片。' + (browserView ? '顺序会写入浏览器书签。' : '更改自动保存。')
+}
+
+async function placeTile(source, target) {
+  picked = null
+  updateMoveHint()
+  if (source.id === target.id || writingBookmarks) return
+  const items = sites()
+  const from = items.findIndex((item) => item.id === source.id)
+  const to = items.findIndex((item) => item.id === target.id)
+  if (from < 0 || to < 0 || source.readOnly || target.readOnly) return
+  if ((source.parentId ?? source.folder) !== (target.parentId ?? target.folder)) {
+    const destination = browserView
+      ? browserView.destinations.get(target.parentId)
+      : target.folder || '未分组'
+    if (!destination || !confirm('将「' + source.name + '」移到「' + destination + '」中吗？'))
+      return
+  }
+  await move(source, target, Math.sign(to - from))
+  if (arranging) {
+    renderTiles(tilePage, source.id)
+    all('#links .layoutTile')
+      .find((tile) => tile.dataset.id === source.id)
+      ?.focus({ preventScroll: true })
+  }
+}
+
+function layoutTile(link) {
+  const tile = el('button')
+  tile.className = 'layoutTile'
+  tile.dataset.id = link.id
+  tile.title = link.name + ' · ' + (link.folder || '未分组')
+  tile.append(siteIcon(link), el('span', link.name))
+  if (link.readOnly) {
+    tile.disabled = true
+    tile.title += ' · 只读'
+    return tile
+  }
+  tile.onclick = () => {
+    if (picked) return placeTile(picked, link)
+    picked = link
+    updateMoveHint()
+  }
+  enableDrag(tile, link)
+  return tile
+}
+
+function enableDrag(tile, link) {
+  tile.draggable = true
+  tile.ondragstart = (e) => {
+    dragging = link
+    picked = null
+    updateMoveHint()
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('application/x-mikandash-tile', link.id)
+    tile.classList.add('dragging')
+  }
+  tile.ondragover = (e) => {
+    if (!dragging || dragging.id === link.id) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    tile.classList.add('dropTarget')
+  }
+  tile.ondragleave = (e) => {
+    if (!tile.contains(e.relatedTarget)) tile.classList.remove('dropTarget')
+  }
+  tile.ondragend = () => {
+    dragging = null
+    tile.classList.remove('dragging')
+    for (const target of all('.dropTarget')) target.classList.remove('dropTarget')
+  }
+  tile.ondrop = (e) => {
+    e.preventDefault()
+    tile.classList.remove('dropTarget')
+    const source = dragging
+    dragging = null
+    if (source && e.dataTransfer.getData('application/x-mikandash-tile') === source.id)
+      return placeTile(source, link)
+  }
+}
+
 function renderTiles(page, revealId) {
   const active = inGroup(folder)
   const pages = Math.max(1, Math.ceil(active.length / pageSize))
@@ -176,6 +287,7 @@ function renderTiles(page, revealId) {
   $('#tilePage').textContent = `${tilePage + 1} / ${pages}`
   $('#links').replaceChildren(
     ...visibleTiles.map((link, index) => {
+      if (arranging) return layoutTile(link)
       const card = el('div')
       const a = anchor(link)
       if (index < 9) a.append(el('kbd', index + 1))
@@ -184,6 +296,7 @@ function renderTiles(page, revealId) {
       return card
     }),
   )
+  if (arranging) updateMoveHint()
   if (!active.length) $('#links').append(el('small', '这里还没有' + itemType() + '。'))
 }
 $('#prevTiles').onclick = () => renderTiles(tilePage - 1)
@@ -399,8 +512,17 @@ function move(link, neighbor, offset) {
   return change((d) => {
     const i = d.links.findIndex((l) => l.id === link.id)
     const j = d.links.findIndex((l) => l.id === neighbor.id)
-    if (i < 0 || j < 0 || d.links[i].folder !== d.links[j].folder) return
-    ;[d.links[i], d.links[j]] = [d.links[j], d.links[i]]
+    if (
+      i < 0 ||
+      j < 0 ||
+      Math.sign(j - i) !== offset ||
+      d.links[i].folder !== link.folder ||
+      d.links[j].folder !== neighbor.folder
+    )
+      throw new ValidationError('快捷方式已在别处更改，请重试。')
+    const [moved] = d.links.splice(i, 1)
+    moved.folder = neighbor.folder
+    d.links.splice(j, 0, moved)
   })
 }
 function renderSites() {
@@ -409,7 +531,12 @@ function renderSites() {
   $('#editSites').setAttribute('aria-pressed', editSites)
   $('#selection').hidden = $('#deleteSelected').hidden = !editSites
   $('#deleteSelected').textContent = browserView ? '删除所选书签' : '删除所选项'
-  $('#liveNotice').hidden = !browserView
+  $('#liveNotice').hidden = !browserView && !editSites
+  $('#liveNotice').textContent = editSites
+    ? browserView
+      ? '拖动排序，直接更改浏览器书签'
+      : '拖动快捷方式调整顺序'
+    : '更改会直接写入浏览器书签'
   const picker = $('#folderFilter')
   picker.hidden = !editSites && !browserView
   if (picker.hidden) libraryFolder = null
@@ -428,12 +555,11 @@ function renderSites() {
     )
     for (const id of selected) if (!available.has(id)) selected.delete(id)
     updateSelection(editable)
-  } else {
-    for (const link of sites()) {
-      const key = link.parentId ?? link.folder
-      if (!siblings.has(key)) siblings.set(key, [])
-      siblings.get(key).push(link)
-    }
+  }
+  for (const link of matches) {
+    const key = link.parentId ?? link.folder
+    if (!siblings.has(key)) siblings.set(key, [])
+    siblings.get(key).push(link)
   }
   const rows = matches.slice(0, limit).map((link) => {
     const row = el('li')
@@ -452,10 +578,8 @@ function renderSites() {
       }
       label.append(box, siteIcon(link), text)
       row.append(label)
-      if (!link.readOnly) row.append(button('编辑 ' + link.name, 'pen', () => showLink(link)))
-      return row
-    }
-    row.append(anchor(link, text))
+      if (!link.readOnly) enableDrag(row, link)
+    } else row.append(anchor(link, text))
     if (link.readOnly) {
       row.append(el('small', '只读'))
     } else {
@@ -588,6 +712,7 @@ async function refreshBookmarks() {
   if (request !== generation) return
   const switched = granted !== !!browserView
   if (switched) {
+    if (arranging) setArranging(false)
     $('#shortcut').close()
     selected.clear()
     folder = libraryFolder = null
@@ -839,7 +964,7 @@ $('#preferences').onsubmit = async (e) => {
   if (!settings.title) return notify('请输入主页标题。')
   searchURL(settings, 'test')
   await change((d) => {
-    d.settings = settings
+    Object.assign(d.settings, settings)
   })
   $('#options').close()
 }
@@ -875,6 +1000,13 @@ $('#file').onchange = async (e) => {
 
 function renderSettings() {
   const s = data.settings
+  const { columns, rows } = s.layout ?? { columns: 4, rows: 3 }
+  $('#links').classList.toggle('compactTiles', columns === 5)
+  $('#columns').value = columns
+  $('#rows').value = rows
+  $('#links').style.setProperty('--desktop-columns', columns)
+  $('#links').style.setProperty('--rows', rows)
+  updateCapacity()
   document.title = s.title
   const split = s.title.match(/^(.+?)([A-Z][a-z]+)$/)
   $('#title').replaceChildren(split ? split[1] : s.title, el('em', split?.[2] || ''))
@@ -888,6 +1020,13 @@ function renderSettings() {
 }
 document.onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || $('dialog[open]')) return
+  if (arranging && e.key === 'Escape') {
+    if (picked) {
+      picked = null
+      updateMoveHint()
+    } else setArranging(false)
+    return
+  }
   if (e.key === 'Escape' && e.target === query) {
     e.preventDefault()
     query.value = ''
@@ -913,7 +1052,10 @@ document.onkeydown = (e) => {
     e.preventDefault()
     selectMode(next)
   }
-  if (/^[1-9]$/.test(e.key) && visibleTiles[e.key - 1]) go(visibleTiles[e.key - 1].url, e)
+  if (/^[1-9]$/.test(e.key) && visibleTiles[e.key - 1]) {
+    if (arranging) $('#links').children[e.key - 1].click()
+    else go(visibleTiles[e.key - 1].url, e)
+  }
 }
 
 function render(next, previous = {}) {
@@ -934,13 +1076,14 @@ try {
 } finally {
   render(data)
 }
-new ResizeObserver(() => {
+function updateCapacity() {
   const capacity = gridCapacity()
   if (capacity === pageSize) return
   const first = tilePage * pageSize
   pageSize = capacity
   renderTiles(Math.floor(first / pageSize))
-}).observe($('#links'))
+}
+new ResizeObserver(updateCapacity).observe($('#links'))
 
 // MikanSync is optional. The device credential lives outside dashboard backups.
 let reviewId

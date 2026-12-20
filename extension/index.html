@@ -55,8 +55,32 @@
           </button>
         </nav>
         <nav id="folders" aria-label="文件夹"></nav>
-        <button id="addLink"><i data-icon="plus"></i>添加快捷方式</button>
-        <button id="bookmarkStatus" hidden><i data-icon="bookmark"></i>管理浏览器书签</button>
+        <div id="linkActions">
+          <button id="addLink"><i data-icon="plus"></i>添加快捷方式</button>
+          <button id="arrange"><i data-icon="grid"></i>调整布局</button>
+          <button id="bookmarkStatus" hidden><i data-icon="bookmark"></i>管理浏览器书签</button>
+        </div>
+        <div id="layoutTools" hidden>
+          <div class="row wrap">
+            <label id="columnControl"
+              >每行<select id="columns">
+                <option value="3">3 列</option>
+                <option value="4">4 列</option>
+                <option value="5">5 列</option>
+              </select></label
+            >
+            <label
+              >每页<select id="rows">
+                <option value="2">2 行</option>
+                <option value="3">3 行</option>
+                <option value="4">4 行</option>
+                <option value="5">5 行</option>
+              </select></label
+            >
+            <button id="finishLayout" class="primary"><i data-icon="check"></i>完成</button>
+          </div>
+          <div id="moveHint" role="status"></div>
+        </div>
       </section>
 
       <aside aria-label="记事本">

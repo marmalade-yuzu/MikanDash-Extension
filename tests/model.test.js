@@ -160,3 +160,19 @@ test('Mac apps use the paired Tailscale host only and keep separate paths and po
     ],
   )
 })
+
+test('grid preferences support old backups and reject invalid dimensions', () => {
+  const dashboard = initial()
+  assert.equal(validate(dashboard).settings.layout, undefined)
+  for (const layout of [
+    null,
+    { columns: 0, rows: 2 },
+    { columns: 3, rows: 10 },
+    { columns: '4', rows: 3 },
+  ]) {
+    dashboard.settings.layout = layout
+    assert.throws(() => validate(dashboard))
+  }
+  dashboard.settings.layout = { columns: 5, rows: 2 }
+  assert.equal(validate(dashboard).settings.layout.columns, 5)
+})

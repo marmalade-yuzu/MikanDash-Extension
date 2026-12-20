@@ -78,13 +78,19 @@ export async function saveBookmark(link, name, url, parentId, newFolder) {
 }
 
 export async function reorderBookmark(link, neighbor, offset) {
-  const children = await chrome.bookmarks.getChildren(link.parentId)
+  if (link.readOnly || neighbor.readOnly || link.id === neighbor.id) return
+  await Promise.all([checkCurrent(link), checkCurrent(neighbor)])
+  const children = await chrome.bookmarks.getChildren(neighbor.parentId)
   const index = children.findIndex((item) => item.id === neighbor.id)
   const current = children.findIndex((item) => item.id === link.id)
-  if (current < 0 || index < 0 || Math.sign(index - current) !== offset) return
+  if (
+    index < 0 ||
+    (link.parentId === neighbor.parentId && (current < 0 || Math.sign(index - current) !== offset))
+  )
+    throw new ValidationError('书签顺序已在别处更改，请重试。')
   // The insertion index refers to the list before the original is removed.
   await chrome.bookmarks.move(link.id, {
-    parentId: link.parentId,
+    parentId: neighbor.parentId,
     index: index + (offset > 0 ? 1 : 0),
   })
 }

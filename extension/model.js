@@ -123,6 +123,9 @@ export function validate(data) {
   const s = data.settings
   const string = (v, max, empty = false) =>
     typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0)
+  if (s.layout !== undefined) {
+    check([3, 4, 5].includes(s.layout?.columns) && [2, 3, 4, 5].includes(s.layout?.rows))
+  }
   check(string(s.title, 32) && themes.includes(s.theme) && string(s.template, 2048, true))
   for (const key of Object.keys(defaults)) check(typeof s[key] === typeof defaults[key])
   searchURL(s, 'test')
