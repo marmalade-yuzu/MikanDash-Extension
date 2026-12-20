@@ -124,7 +124,17 @@
       <button id="more">显示更多</button>
       <div class="row wrap" id="siteActions">
         <button class="primary" id="newSite"><i data-icon="plus"></i>添加快捷方式</button>
+        <button id="importApps" hidden>导入 Mac 应用</button>
         <button class="danger right" id="deleteSelected" hidden>删除所选项</button>
+      </div>
+    </dialog>
+    <dialog id="appPicker" aria-labelledby="appPickerTitle">
+      <h2 id="appPickerTitle">导入 Mac 应用</h2>
+      <p>勾选的 Tailscale 链接将直接添加到浏览器书签栏。已有书签会保留原名和位置。</p>
+      <ul id="appChoices"></ul>
+      <div class="row">
+        <button id="cancelApps">取消</button>
+        <button id="addApps" class="primary right">添加到书签栏</button>
       </div>
     </dialog>
     <dialog id="shortcut" aria-labelledby="linkTitle">

@@ -1029,3 +1029,26 @@ li small {
   font-weight: bold;
   color: var(--accent);
 }
+
+#results label {
+  min-width: 0;
+  flex: 1;
+}
+#appChoices {
+  max-height: 50dvh;
+  margin: 10px 0 18px;
+}
+#appChoices label {
+  width: 100%;
+  padding: 6px;
+  gap: 12px;
+}
+#appChoices label:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+#appChoices span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 650;
+}

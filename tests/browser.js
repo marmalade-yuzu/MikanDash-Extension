@@ -244,6 +244,7 @@ try {
   page.setDefaultTimeout(5000)
   await page.goto('chrome://newtab/')
   await page.waitForSelector('#bookmarkStatus')
+  assert(await page.isHidden('#importApps'))
   assert.equal(await page.locator('#links a[href="https://github.com/"]').count(), 0)
   const fixture = await page.evaluate(async () => {
     const loose = await chrome.bookmarks.create({
@@ -515,6 +516,68 @@ try {
   assert.equal(await page.textContent('#upcoming'), '生日提醒')
   assert.equal(await browserItems(), 1)
   console.log('Pairing, LAN fallback, offline edits, review and reconnect passed')
+  await page.keyboard.press('Escape')
+  const host = 'mini.test.ts.net'
+  const appURL = 'https://' + host + ':8446/'
+  const otherURL = 'https://' + host + '/workout/'
+  const bar = await page.evaluate(async () => {
+    const [root] = await chrome.bookmarks.getTree()
+    return root.children.find((b) => b.folderType === 'bookmarks-bar' || b.id === '1').id
+  })
+  const barLinks = () => page.evaluate((id) => chrome.bookmarks.getChildren(id), bar)
+  const before = await barLinks()
+  await page.route('https://' + host + '/api/status', (route) => {
+    assert(!route.request().headers().authorization)
+    return route.fulfill({
+      json: {
+        checks: [
+          { name: 'RP Chat', url: appURL },
+          { name: 'Workout', url: otherURL },
+          { name: 'Outside', url: 'https://example.org/' },
+        ],
+      },
+    })
+  })
+  await page.click('#bookmarkStatus')
+  await page.click('#importApps')
+  await page.waitForSelector('#appPicker[open]')
+  assert.equal(await page.locator('#appChoices input:checked').count(), 2)
+  await page.click('#cancelApps')
+  assert.deepEqual(await barLinks(), before)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.click('#importApps')
+  await page.waitForSelector('#appPicker[open]')
+  for (const id of ['#library', '#appPicker'])
+    assert(await page.locator(id).evaluate((n) => n.scrollWidth <= n.clientWidth))
+  await page.uncheck('#appChoices li:last-child input')
+  await page.click('#addApps')
+  await page.waitForSelector('#results [aria-label="编辑 RP Chat"]')
+  const after = await barLinks()
+  assert.equal(after.length, before.length + 1)
+  const target = after.find((b) => b.url === appURL)
+  assert(target)
+  await page.click('#results [aria-label="编辑 RP Chat"]')
+  await page.fill('#linkName', 'My chat')
+  await page.click('#saveLink')
+  await page.waitForSelector('#results [aria-label="编辑 My chat"]')
+  assert.equal((await getNode(target.id)).title, 'My chat')
+  await page.click('#importApps')
+  await page.waitForSelector('#appChoices li:first-child input:disabled')
+  assert.equal(await page.locator('#appChoices input:checked').count(), 1)
+  // An Edge sync update arrives while the picker is open.
+  await page.evaluate(
+    ({ bar, otherURL }) =>
+      chrome.bookmarks.create({ parentId: bar, title: 'Training', url: otherURL }),
+    { bar, otherURL },
+  )
+  await page.click('#addApps')
+  await page.waitForSelector('#appPicker', { state: 'hidden' })
+  const final = await barLinks()
+  assert.equal(final.length, before.length + 2)
+  assert.equal(final.find((b) => b.url === appURL).title, 'My chat')
+  assert.equal(final.find((b) => b.url === otherURL).title, 'Training')
+  assert.equal(await browserItems(), 1)
+  console.log('Tailscale favorites preview, selection, direct editing and deduplication passed')
 } finally {
   await session.close()
   rmSync(granted, { recursive: true, force: true })

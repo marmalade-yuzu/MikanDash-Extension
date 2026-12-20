@@ -1,4 +1,4 @@
-import { bookmarkView } from '../extension/bookmarks.js'
+import { bookmarkView, serverApps } from '../extension/bookmarks.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -93,6 +93,7 @@ test('live bookmarks keep distinct parent IDs, nested paths, empty folders and r
     },
   ])
   assert.equal(view.defaultParent, 'bar')
+  assert.equal(view.barId, 'bar')
   assert.deepEqual(
     [...view.folders],
     [
@@ -132,4 +133,30 @@ test('reject damaged or unsafe backups before saving', () => {
     { birthdays: [{ id: '1', name: 'A', month: 11, day: 31 }] },
   ])
     assert.throws(() => validate({ ...d, ...patch }))
+})
+test('Mac apps use the paired Tailscale host only and keep separate paths and ports', () => {
+  const host = 'mini.test.ts.net'
+  const base = 'https://' + host
+  const urls = [
+    base + '/app/',
+    base + ':8444/',
+    base + '/app/',
+    'http://' + host,
+    base + '.attacker.invalid/',
+    'https://user:password@' + host + '/',
+    base + '/?token=abc',
+    base + '/#key',
+    'javascript:alert(1)',
+    null,
+  ]
+  assert.deepEqual(
+    serverApps(
+      urls.map((url, i) => ({ name: 'App ' + i, url })),
+      host,
+    ),
+    [
+      { name: 'App 0', url: base + '/app/' },
+      { name: 'App 1', url: base + ':8444/' },
+    ],
+  )
 })

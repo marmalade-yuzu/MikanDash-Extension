@@ -10,7 +10,14 @@ import {
   validate,
   ValidationError,
 } from './model.js'
-import { bookmarkView, removeBookmarks, reorderBookmark, saveBookmark } from './bookmarks.js'
+import {
+  addAppBookmarks,
+  bookmarkView,
+  listServerApps,
+  removeBookmarks,
+  reorderBookmark,
+  saveBookmark,
+} from './bookmarks.js'
 import { change, read, subscribe } from './store.js'
 import { icon, siteIcon } from './icons.js'
 
@@ -445,6 +452,7 @@ function renderSites() {
       }
       label.append(box, siteIcon(link), text)
       row.append(label)
+      if (!link.readOnly) row.append(button('编辑 ' + link.name, 'pen', () => showLink(link)))
       return row
     }
     row.append(anchor(link, text))
@@ -469,6 +477,81 @@ function renderSites() {
   $('#results').replaceChildren(...rows)
   if (!rows.length) $('#results').append(el('p', '未找到相关网站。'))
   $('#more').hidden = matches.length <= limit
+}
+let pairedHost
+const picker = $('#appPicker')
+const addApps = $('#addApps')
+function updateImportButton() {
+  $('#importApps').hidden = !browserView || !pairedHost
+  if (!browserView || !pairedHost) picker.close()
+}
+$('#cancelApps').onclick = () => picker.close()
+$('#importApps').onclick = async () => {
+  const host = pairedHost
+  const bar = browserView?.barId
+  if (!bar) return notify('找不到可写入的书签栏。')
+  const trigger = $('#importApps')
+  trigger.disabled = true
+  trigger.textContent = '正在读取…'
+  try {
+    const apps = await listServerApps(host)
+    if (!$('#library').open || bar !== browserView?.barId || host !== pairedHost) return
+    if (!apps.length) return notify('没有可导入的 Mac 应用。')
+    const existing = new Set(
+      browserView.links.filter((link) => link.parentId === bar).map((link) => link.url),
+    )
+    const choices = new Map()
+    const selectedApps = () => apps.filter((app) => choices.get(app).checked)
+    function updateCount() {
+      const count = selectedApps().length
+      addApps.disabled = count === 0
+      addApps.textContent = '添加到书签栏（' + count + '）'
+    }
+    $('#appChoices').replaceChildren(
+      ...apps.map((app) => {
+        const box = el('input')
+        box.type = 'checkbox'
+        box.disabled = existing.has(app.url)
+        box.checked = !box.disabled
+        box.onchange = updateCount
+        choices.set(app, box)
+        const label = el('label')
+        const text = el('span', app.name + (box.disabled ? ' · 已在书签栏' : ''))
+        text.append(el('small', app.url))
+        label.append(box, text)
+        const row = el('li')
+        row.append(label)
+        return row
+      }),
+    )
+    updateCount()
+    addApps.onclick = async () => {
+      if (host !== pairedHost || bar !== browserView?.barId) return picker.close()
+      addApps.disabled = true
+      try {
+        const result = await writeBookmarks(() => addAppBookmarks(bar, selectedApps()))
+        if (!result) return
+        picker.close()
+        $('#filter').value = host
+        libraryFolder = null
+        limit = 60
+        selected.clear()
+        renderSites()
+        notify(
+          '已添加 ' +
+            result.added +
+            ' 个书签。' +
+            (result.failed ? result.failed + ' 个未能写入，请重试。' : ''),
+        )
+      } finally {
+        updateCount()
+      }
+    }
+    picker.showModal()
+  } finally {
+    trigger.disabled = false
+    trigger.textContent = '导入 Mac 应用'
+  }
 }
 let writingBookmarks = false
 let pendingRefresh
@@ -512,6 +595,7 @@ async function refreshBookmarks() {
     editSites = false
   }
   browserView = next
+  updateImportButton()
   $('#bookmarkStatus').hidden = !granted
   $('#connect').textContent = granted ? '断开连接' : '连接'
   if (mode === 'sites') selectMode(mode, false)
@@ -864,6 +948,8 @@ async function renderSync() {
   const { syncDevice, syncStatus: s } = await chrome.storage.local.get(['syncDevice', 'syncStatus'])
   $('#syncSetup').hidden = !!syncDevice
   $('#syncNow').hidden = $('#syncControls').hidden = !syncDevice
+  pairedHost = syncDevice?.tail
+  updateImportButton()
   if (syncDevice) $('#syncPair').hidden = true
   $('#syncState').textContent = s?.at
     ? (s.message === 'LAN' ? '已通过局域网同步' : '已通过 Tailscale 同步') +

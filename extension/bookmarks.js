@@ -7,7 +7,7 @@ export function bookmarkView([root]) {
   const folders = new Map()
   const destinations = new Map()
   const rootLabels = { 'bookmarks-bar': '书签栏', other: '其他书签', mobile: '移动设备书签' }
-  let defaultParent
+  let defaultParent, barId
 
   function visit(node, path, rootName, locked) {
     const readOnly = locked || !!node.unmodifiable
@@ -43,10 +43,11 @@ export function bookmarkView([root]) {
     const bar =
       container.folderType === 'bookmarks-bar' || (!container.folderType && container.id === '1')
     if (!container.unmodifiable && (!defaultParent || bar)) defaultParent = container.id
+    if (!container.unmodifiable && bar) barId = container.id
     const label = rootLabels[container.folderType] || (bar ? '书签栏' : container.title)
     visit(container, '', label, false)
   }
-  return { links, folders, destinations, defaultParent }
+  return { links, folders, destinations, defaultParent, barId }
 }
 
 // Don't overwrite or delete a bookmark modified outside the open editor.
@@ -100,4 +101,65 @@ export async function removeBookmarks(items) {
     }
   }
   return removed
+}
+
+// Use the paired Tailscale route so the dashboard supplies its public app
+// paths and ports. Only names and same-host HTTPS links enter the picker.
+export function serverApps(checks, host) {
+  const apps = new Map()
+  for (const check of checks) {
+    const name = typeof check?.name === 'string' && check.name.trim()
+    const url = URL.parse(check?.url)
+    if (
+      !name ||
+      name.length > 120 ||
+      !url ||
+      url.protocol !== 'https:' ||
+      url.hostname !== host ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.href.length > 4096 ||
+      apps.has(url.href)
+    )
+      continue
+    apps.set(url.href, { name, url: url.href })
+  }
+  return [...apps.values()]
+}
+
+export async function listServerApps(host) {
+  try {
+    const response = await fetch('https://' + host + '/api/status', {
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) throw Error()
+    return serverApps((await response.json()).checks, host)
+  } catch {
+    throw new ValidationError('无法读取 Mac 应用，请检查 Tailscale 连接和网站权限。')
+  }
+}
+
+export function addAppBookmarks(barId, apps) {
+  return navigator.locks.request('mac-app-bookmarks', async () => {
+    const items = await chrome.bookmarks.getChildren(barId)
+    const existing = new Set(items.map((item) => item.url))
+    let added = 0,
+      failed = 0
+    for (const { name, url } of apps) {
+      if (existing.has(url)) continue
+      try {
+        await chrome.bookmarks.create({ parentId: barId, title: name, url })
+        existing.add(url)
+        added++
+      } catch {
+        failed++
+      }
+    }
+    return { added, failed }
+  })
 }
