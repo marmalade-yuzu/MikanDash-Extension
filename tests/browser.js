@@ -325,6 +325,7 @@ try {
   await page.goto('chrome://newtab/')
   await page.waitForSelector('#bookmarkStatus')
   assert(await page.isHidden('#importApps'))
+  assert(await page.isHidden('[data-page=chat]'))
   assert.equal(await page.locator('#links a[href="https://github.com/"]').count(), 0)
   const fixture = await page.evaluate(async () => {
     const loose = await chrome.bookmarks.create({
@@ -702,6 +703,127 @@ try {
   assert.equal(final.find((b) => b.url === otherURL).title, 'Training')
   assert.equal(await browserItems(), 1)
   console.log('Tailscale favorites preview, selection, direct editing and deduplication passed')
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1366, height: 820 })
+  await page.bringToFront()
+  const chatTab = '[data-page=chat]'
+  const calls = []
+  let paired = false
+  let lanOnly = false
+  let turns = 0
+  let checks = 0
+  const threadPath = '/test/thread'
+  const messages = []
+  await session.addCookies([
+    {
+      name: 't3_session_local',
+      value: 'fixture',
+      url: 'https://' + host + ':8444/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'None',
+    },
+  ])
+  await page.route('https://*/api/sync/t3', async (route) => {
+    const req = route.request()
+    const headers = await req.allHeaders()
+    const body = req.postDataJSON()
+    calls.push({
+      origin: headers.origin,
+      cookie: headers.cookie,
+      auth: headers.authorization,
+      body,
+      host: new URL(req.url()).hostname,
+    })
+    if (new URL(req.url()).hostname !== (lanOnly ? '192.168.0.17' : host)) return route.abort()
+    if (!paired)
+      return route.fulfill({ status: 401, json: { message: 'Pair this browser with T3' } })
+    if (body.message) {
+      turns++
+      if (body.message === 'lost') return route.abort()
+      messages.push({ role: 'user', text: body.message })
+      return route.fulfill({ json: { chat: 'handle', path: threadPath } })
+    }
+    if (!body.chat) return route.fulfill({ json: { ready: true } })
+    checks++
+    if (checks === 1) return route.fulfill({ json: { messages, state: 'running' } })
+    if (turns === 1) messages.push({ role: 'assistant', text: '<b>Hello</b> from T3' })
+    return route.fulfill({ json: { messages, state: turns === 1 ? 'completed' : 'waiting' } })
+  })
+  assert.equal(await page.locator('#pages button:visible').count(), 3)
+  await page.click(chatTab)
+  await page.waitForSelector('#chatRetry')
+  assert.match(await page.textContent('#chatStatus'), /配对/)
+  assert.equal(await page.getAttribute('#chatOpen', 'href'), 'https://' + host + ':8444/')
+  assert.match(calls[0].origin, /^chrome-extension:\/\/[a-p]{32}$/)
+  assert.equal(calls[0].cookie, 't3_session_local=fixture')
+  assert.equal(calls[0].auth, 'Bearer ' + 'a'.repeat(43))
+  assert.equal(calls[1].host, '192.168.0.17')
+  assert(await page.isDisabled('#chatSend'))
+  paired = true
+  await page.click('#chatRetry')
+  await page.waitForFunction(() =>
+    document.querySelector('#chatStatus').textContent.includes('已连接'),
+  )
+  const bounds = await page.locator('aside').boundingBox()
+  await page.screenshot({
+    path: 'dist/' + channel + '-chat.png',
+    clip: {
+      x: bounds.x - 22,
+      y: bounds.y - 10,
+      width: bounds.width + 75,
+      height: bounds.height + 25,
+    },
+  })
+  await page.fill('#chatInput', 'hello')
+  await page.waitForSelector('#chatSend:enabled')
+  await page.click('[data-page=notes]')
+  assert.equal(await page.inputValue('#memo'), 'draft')
+  await page.click(chatTab)
+  assert.equal(await page.inputValue('#chatInput'), 'hello')
+  await page.press('#chatInput', 'Shift+Enter')
+  await page.press('#chatInput', 'Enter')
+  await page.waitForSelector('#chatLog .outgoing')
+  assert.equal(
+    await page.getAttribute('#chatOpen', 'href'),
+    'https://' + host + ':8444/' + threadPath.slice(1),
+  )
+  await page.click('[data-page=tasks]')
+  await page.waitForTimeout(650)
+  assert.equal(checks, 0)
+  await page.click(chatTab)
+  await page.waitForSelector('#chatLog p:nth-child(2)')
+  assert.equal(await page.textContent('#chatLog p:last-child'), '<b>Hello</b> from T3')
+  assert.equal(await page.locator('#chatLog b').count(), 0)
+  await page.fill('#chatInput', 'continue')
+  await page.click('#chatSend')
+  await page.waitForSelector('#chatRetry')
+  assert.match(await page.textContent('#chatStatus'), /确认/)
+  assert.deepEqual(
+    calls.filter((c) => c.body.message).map((c) => c.body),
+    [{ message: 'hello' }, { chat: 'handle', message: 'continue' }],
+  )
+  await page.setViewportSize({ width: 320, height: 720 })
+  assert(
+    await page
+      .locator('#chat')
+      .evaluate((n) => n.scrollWidth <= n.clientWidth && n.scrollHeight <= n.clientHeight),
+  )
+  lanOnly = true
+  await page.click('#chatNew')
+  await page.fill('#chatInput', 'lost')
+  await page.waitForSelector('#chatSend:enabled')
+  assert.equal(await page.getAttribute('#chatOpen', 'href'), 'https://192.168.0.17:8444/')
+  await page.click('#chatSend')
+  await page.waitForSelector('#chatRetry')
+  assert.equal(await page.inputValue('#chatInput'), 'lost')
+  assert.equal(calls.filter((c) => c.body.message === 'lost').length, 1)
+  await page.evaluate(() => chrome.storage.local.remove('syncDevice'))
+  await page.waitForSelector(chatTab, { state: 'hidden' })
+  assert(await page.isVisible('#tasks'))
+  assert.equal(await page.inputValue('#chatInput'), '')
+  console.log('T3 session, chat, follow-ups, pause, errors and disconnect passed')
 } finally {
   await session.close()
   rmSync(granted, { recursive: true, force: true })

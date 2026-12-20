@@ -30,6 +30,14 @@ Keep that folder in place. To update, export a backup, replace the files in the 
 
 The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites and **E** for Todo. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
+## T3 Code
+
+配对 MikanSync 后，记事本的 **待办** 和 **笔记** 下方会出现第三个标签 **T3 Code**。请使用支持 `/api/sync/t3` 的新版 Mac 面板。打开该页时，扩展先检查 Tailscale，再尝试局域网。如果提示配对，点击 **打开 T3 ↗**，在同一浏览器配置中完成 T3 配对，返回后点击 **重试**。
+
+- 按 Enter 发送文字，Shift+Enter 换行。第一条消息使用 Mac 上 T3 的默认模型和权限创建新对话。后续消息在同一对话中继续。点击 **打开 T3 ↗** 查看完整记录或处理确认请求。
+- 切换记事本分页时会保留草稿和对话。点击 **新对话** 或重新加载页面可重新开始。T3 保留已发送的对话，扩展不会将聊天记录加入备份或记事本同步。
+- 对话绑定到首次发送时的 T3 浏览器会话和地址。如果网络中断，扩展不会自动重发消息。请先在 T3 中检查发送状态。
+
 ## MikanSync
 
 1. 在 Mac mini 上打开[本机面板](http://127.0.0.1:4180/)，点击 **System → Copy MikanSync code**。配对码仅可使用一次，五分钟内有效，请勿分享。

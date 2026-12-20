@@ -88,6 +88,9 @@
         <nav id="pages" aria-label="记事本分页">
           <button data-page="tasks" aria-pressed="true"><i data-icon="list"></i>待办</button>
           <button data-page="notes" aria-pressed="false"><i data-icon="pen"></i>笔记</button>
+          <button data-page="chat" aria-pressed="false" hidden>
+            <i data-icon="chat"></i>T3 Code
+          </button>
         </nav>
         <div class="paper">
           <div class="ribbon"><i data-icon="bow"></i></div>
@@ -118,6 +121,27 @@
               maxlength="50000"
             ></textarea>
             <small id="saved" role="status"></small>
+          </section>
+          <section id="chat" aria-label="T3 Code" hidden>
+            <div class="chatTools">
+              <a id="chatOpen" target="_blank" rel="noopener noreferrer">打开 T3 ↗</a>
+              <button id="chatNew" hidden>＋ 新对话</button>
+            </div>
+            <div id="chatLog" role="log" aria-label="对话记录" tabindex="0"></div>
+            <div class="chatFeedback">
+              <span id="chatStatus" role="status"></span>
+              <button id="chatRetry" hidden>重试</button>
+            </div>
+            <form id="chatForm" autocomplete="off">
+              <textarea
+                id="chatInput"
+                aria-label="发给 T3 Code"
+                maxlength="4000"
+                rows="2"
+                placeholder="问问 T3 Code…"
+              ></textarea>
+              <button id="chatSend" aria-label="发送" disabled><i data-icon="arrow"></i></button>
+            </form>
           </section>
         </div>
       </aside>

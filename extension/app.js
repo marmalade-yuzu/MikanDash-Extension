@@ -1,3 +1,4 @@
+import { notebookChat } from './chat.js'
 import { pairing } from './sync.js'
 import {
   daysUntil,
@@ -754,12 +755,14 @@ chrome.permissions.onRemoved.addListener(refreshBookmarks)
 chrome.permissions.onAdded.addListener(refreshBookmarks)
 
 // Notebook
+const chat = notebookChat()
 function showPage(page) {
   for (const b of all('[data-page]')) {
     const active = page === b.dataset.page
     b.setAttribute('aria-pressed', active)
     $('#' + b.dataset.page).hidden = !active
   }
+  chat.refresh()
 }
 for (const b of all('[data-page]')) b.onclick = () => showPage(b.dataset.page)
 function addTask(text) {
@@ -1011,6 +1014,7 @@ function renderSettings() {
   document.body.classList.toggle('pattern', s.pattern)
   document.body.classList.toggle('keys', s.keys)
   $('aside').hidden = !s.notebook
+  chat.refresh()
   $('[data-mode="todo"]').hidden = !s.notebook
   selectMode(mode === 'todo' && !s.notebook ? 'web' : mode, false)
   tick()
@@ -1084,6 +1088,9 @@ async function renderSync() {
   const { syncDevice, syncStatus: s } = await chrome.storage.local.get(['syncDevice', 'syncStatus'])
   $('#syncSetup').hidden = !!syncDevice
   $('#syncNow').hidden = $('#syncControls').hidden = !syncDevice
+  if (!syncDevice && !$('#chat').hidden) showPage('tasks')
+  $('[data-page=chat]').hidden = !syncDevice
+  chat.connect(syncDevice)
   pairedHost = syncDevice?.tail
   updateImportButton()
   if (syncDevice) $('#syncPair').hidden = true

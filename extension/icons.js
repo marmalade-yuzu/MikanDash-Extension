@@ -3,6 +3,7 @@ import { brandPaths } from './brands.js'
 // Single-stroke artwork stays local even for sites the user hasn't visited.
 const paths = {
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  chat: 'M3 4h18v13H9l-6 4zM8 9h8M8 13h5',
   cake: 'M3 20v-8q0-2 2-2h14q2 0 2 2v8zM3 14q3 4 6 0 3 4 6 0 3 4 6 0M7 10V7m5 3V7m5 3V7M7 4v-1m5 1V2m5 2V3',
   settings:
     'M10 2h4l.6 2.6 2 .9 2.4-1.2 2.6 3.5L20 10v3l1.6 2.4-2.6 3.8-2.6-.9-2 1L14 22h-4l-.7-2.7-2-1-2.4.9-2.5-3.8L4 13v-3L2.4 7.8 5 4.3l2.4 1.2 2-.9zM12 8.5a3.5 3.5 0 1 0 .01 0',

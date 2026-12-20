@@ -591,7 +591,8 @@ aside button:focus-visible {
   color: var(--ink);
 }
 #tasks,
-#notes {
+#notes,
+#chat {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -717,6 +718,87 @@ li button svg {
   color: var(--muted);
   margin-top: 6px;
   text-align: right;
+}
+#chat {
+  gap: 8px;
+  font-size: 14px;
+}
+.chatTools,
+.chatFeedback,
+#chatForm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chatTools {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.chatTools > *,
+#chatRetry {
+  padding: 4px;
+  flex: none;
+}
+#chatLog {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+#chatLog:empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-weight: 800;
+}
+#chatLog:empty::before {
+  content: '';
+  width: 84px;
+  height: 70px;
+  background: url(assets/bunny.svg) center/contain no-repeat;
+}
+#chatLog:empty::after {
+  content: 'T3 Code';
+}
+#chatLog p {
+  white-space: pre-wrap;
+  margin: 4px 4px 12px 0;
+}
+#chatLog .outgoing {
+  background: #e7daeb;
+  border-radius: 14px 14px 2px 14px;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 92%;
+  padding: 7px 11px;
+}
+#chatForm {
+  gap: 6px;
+  border: 1px solid #bdabbc;
+  background: #fffaf566;
+  border-radius: 14px;
+  padding: 9px 8px 9px 12px;
+}
+#chatForm:focus-within {
+  border-color: var(--muted);
+}
+#chatInput {
+  color: var(--ink);
+  font-size: 14px;
+  resize: none;
+}
+#chatSend {
+  color: white;
+  background: var(--muted);
+  padding: 8px;
+}
+#chatSend svg {
+  transform: rotate(-90deg);
 }
 dialog {
   width: min(480px, 94%);
