@@ -176,3 +176,22 @@ test('grid preferences support old backups and reject invalid dimensions', () =>
   dashboard.settings.layout = { columns: 5, rows: 2 }
   assert.equal(validate(dashboard).settings.layout.columns, 5)
 })
+
+test('known Mac server apps sharing one hostname have distinct fallback artwork', async () => {
+  const { fallbackIcon } = await import('../extension/icons.js')
+  const path = (route) => fallbackIcon(new URL('https://mini.test.ts.net' + route), 'Renamed')
+  const apps = [
+    '/postingdesk/',
+    '/deerbrowse/',
+    '/moonrandom/',
+    '/clash/',
+    '/workout/',
+    ':8444/',
+    ':8446/',
+  ].map(path)
+  assert.equal(new Set(apps).size, 7)
+  assert(!apps.includes('globe'))
+  assert.equal(path('/deerbrowse/search'), 'deerbrowse')
+  assert.equal(fallbackIcon(new URL('https://t.bilibili.com/')), 'bilibili')
+  assert.equal(fallbackIcon(new URL('https://example.com/workout/')), 'globe')
+})

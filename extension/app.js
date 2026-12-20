@@ -161,7 +161,6 @@ function gridCapacity() {
 }
 let pageSize = gridCapacity()
 let tilePage = 0
-let visibleTiles = []
 
 // Layout changes are local. Tile moves use the same backing store as the library.
 let arranging = false
@@ -280,18 +279,16 @@ function renderTiles(page, revealId) {
   const index = revealId ? active.findIndex((link) => link.id === revealId) : -1
   tilePage = index >= 0 ? Math.floor(index / pageSize) : Math.max(0, Math.min(page, pages - 1))
   const start = tilePage * pageSize
-  visibleTiles = active.slice(start, start + pageSize)
+  const visibleTiles = active.slice(start, start + pageSize)
   $('#prevTiles').disabled = tilePage === 0
   $('#nextTiles').disabled = tilePage === pages - 1
   $('#tilePager').setAttribute('aria-hidden', pages === 1)
   $('#tilePage').textContent = `${tilePage + 1} / ${pages}`
   $('#links').replaceChildren(
-    ...visibleTiles.map((link, index) => {
+    ...visibleTiles.map((link) => {
       if (arranging) return layoutTile(link)
       const card = el('div')
-      const a = anchor(link)
-      if (index < 9) a.append(el('kbd', index + 1))
-      card.append(a)
+      card.append(anchor(link))
       if (!link.readOnly) card.append(button('编辑 ' + link.name, 'pen', () => showLink(link)))
       return card
     }),
@@ -1051,10 +1048,6 @@ document.onkeydown = (e) => {
   if (next && (next !== 'todo' || data.settings.notebook)) {
     e.preventDefault()
     selectMode(next)
-  }
-  if (/^[1-9]$/.test(e.key) && visibleTiles[e.key - 1]) {
-    if (arranging) $('#links').children[e.key - 1].click()
-    else go(visibleTiles[e.key - 1].url, e)
   }
 }
 

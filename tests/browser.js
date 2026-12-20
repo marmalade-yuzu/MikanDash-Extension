@@ -54,6 +54,15 @@ try {
   assert(fonts.some(([family, status]) => family === 'Mikan SC' && status === 'loaded'))
   assert.equal(await page.locator('#links a').count(), 12)
   assert(await page.isHidden('#tilePager'))
+  assert.equal(await page.locator('#links kbd, .monogram').count(), 0)
+  assert.equal(await page.locator('#links .siteIcon').count(), 12)
+  await page.locator('h1').click()
+  const tabURL = page.url()
+  for (const digit of '0123456789') await key(digit)
+  assert.equal(page.url(), tabURL)
+  await fill('#query', '1234567890')
+  assert.equal(await page.inputValue('#query'), '1234567890')
+  await key('Escape')
   assert.deepEqual(await page.locator('#folders button').allTextContents(), ['全部', '未分组'])
   assert.equal(
     await page.evaluate(() => chrome.permissions.contains({ permissions: ['bookmarks'] })),
@@ -87,6 +96,10 @@ try {
   const tiles = page.locator('.layoutTile')
   const tileNames = () => tiles.locator('span').allTextContents()
   const original = await tileNames()
+  await key('1')
+  await key('3')
+  assert.equal(await page.locator('.layoutTile[aria-pressed=true]').count(), 0)
+  assert.equal(await page.locator('.layoutTile .siteIcon').count(), 12)
   await tiles.first().dragTo(tiles.nth(3))
   await wait('.layoutTile:nth-child(4)[title^=YouTube]')
   assert.deepEqual((await tileNames()).slice(0, 4), ['GitHub', 'Reddit', 'Wikipedia', 'YouTube'])
@@ -225,8 +238,41 @@ try {
   await second.route('https://example.org/a', (route) => route.fulfill({ body: 'Page 2' }))
   await second.click('#nextTiles')
   await second.keyboard.press('1')
+  assert.equal(second.url(), tabURL)
+  await second.click('#links a[href="https://example.org/a"]')
   await second.waitForURL('https://example.org/a')
   await second.close()
+
+  // Seed the browser's actual favicon cache with a page served by a test route.
+  const fixtureURL = 'http://127.0.0.1:65533/test-page'
+  const seed = await ctx.newPage()
+  const png = Buffer.from(files['assets/icon48.png']).toString('base64')
+  await seed.route(fixtureURL, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body:
+        '<html><head><link rel="icon" href="data:image/png;base64,' +
+        png +
+        '"></head><body>Local favicon fixture</body></html>',
+    }),
+  )
+  await seed.goto(fixtureURL)
+  await seed.waitForFunction(() => document.readyState === 'complete')
+  await page.bringToFront()
+  await click('#addLink')
+  await fill('#linkName', 'Icon test')
+  await fill('#url', fixtureURL)
+  await click('#saveLink')
+  await wait('#links a[title^="Icon test"] .siteIcon img')
+  await click('#all')
+  await wait('#results a[title^="Icon test"] .siteIcon img')
+  await click('#editSites')
+  await wait('#results label .siteIcon img')
+  await key('Escape')
+  await click('#arrange')
+  await wait('.layoutTile[title^="Icon test"] .siteIcon img')
+  await click('#finishLayout')
+  await seed.close()
   await click('#settings')
   const [download] = await Promise.all([page.waitForEvent('download'), click('#backup')])
   const backup = await download.path()

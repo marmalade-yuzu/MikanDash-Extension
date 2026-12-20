@@ -18,7 +18,7 @@ Keep that folder in place. To update, export a backup, replace the files in the 
 - 在 **设置 → 浏览器书签** 中点击 **连接** 并授权。主页和网站搜索会直接使用当前浏览器配置中的书签。浏览器中的更改会自动显示在主页上，无需导入。连接本身不会改动书签。
 - **全部** 显示所有支持的网页书签，**未分组** 显示直接放在书签栏、其他书签等浏览器内置目录中的网站。点击文件夹可查看其中的网站，嵌套目录会显示为「工作 / 资料」这样的路径。
 - 点击主页下方的 **调整布局**，拖动卡片到目标位置，或先点选一张卡片，翻页后再点目标卡片。其他卡片会依次顺移。按 Esc 取消选中，再按一次退出。更改自动保存，点击 **完成** 返回浏览模式。
-- 主页默认每页 4 列、3 行。调整布局时可选 3–5 列、2–5 行，窄屏固定 2 列。行列设置保存在当前浏览器配置中。点击下方的翻页按钮，或按 **A / ←** 查看上一页、按 **D / →** 查看下一页。数字键 1–9 打开当前页对应的网站。切换分组后从第一页开始。
+- 主页默认每页 4 列、3 行。调整布局时可选 3–5 列、2–5 行，窄屏固定 2 列。行列设置保存在当前浏览器配置中。点击下方的翻页按钮，或按 **A / ←** 查看上一页、按 **D / →** 查看下一页。切换分组后从第一页开始。
 - **添加书签** 可选择保存位置，也可以新建子文件夹。通过 **管理浏览器书签 → 添加书签 → 保存并继续添加** 可连续录入。点击铅笔可编辑或移动书签，在 **全部网站** 中可用箭头调整同一文件夹内的顺序。
 - 连接浏览器书签并配对 MikanSync 后，打开 **管理浏览器书签 → 导入 Mac 应用**。保持 Tailscale 在线，核对网址后点击 **添加到书签栏**。扩展只在点击导入时读取 Mac 上的应用列表，跳过书签栏里已有的相同网址。导入后可以点击铅笔修改名称、网址和位置。Edge 在同一账户开启收藏夹同步后会将这些更改同步到其他设备。
 - 在 **管理浏览器书签** 中可直接拖动书签，或用上下箭头调整同一文件夹内的顺序。连接浏览器后，在主页和管理窗口调整顺序都会更改真实书签。拖到其他文件夹的书签上会先询问是否移动。未连接时只调整本地快捷方式。
@@ -28,7 +28,7 @@ Keep that folder in place. To update, export a backup, replace the files in the 
 - 在 **待办** 中点击文字即可编辑，按 Enter 保存，按 Esc 取消。**笔记** 自动保存，多标签页同时编辑时以最后保存的内容为准。
 - **生日提醒** 显示最近的生日。2 月 29 日的生日在平年按 2 月 28 日提醒。
 
-The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **1–9** for visible shortcuts. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
+The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites and **E** for Todo. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
 ## MikanSync
 
@@ -46,7 +46,7 @@ The browser initially focuses its address bar. With focus on the page and outsid
 
 Pairing sends only todos, birthdays and notes to your configured Mac. Device credentials stay out of backups. **设置 → 导出备份** saves a plain JSON file with your shortcuts, settings, tasks, notes and birthdays. Keep it private. Restore replaces the current dashboard. Browser bookmarks and permission grants are excluded. Version 1 backups are upgraded on load. New version 2 backups require this release or later.
 
-The extension uses storage and alarms. It requests optional site access for the two configured hosts when you pair. Optional bookmark access lets MikanDash read and edit the current browser profile’s bookmarks directly. The connected view keeps no persistent bookmark copy. It displays HTTP and HTTPS bookmarks without embedded credentials, up to 4096 characters. Managed bookmarks are read-only. Device sync follows your browser settings. Fonts, icons and wallpaper are bundled. Searches go to your chosen provider on submission. There are no analytics or external scripts.
+The extension uses storage, alarms and the browser’s favicon permission. It looks up icons in the current browser profile by page URL. When the browser has no saved icon, it uses bundled artwork or a globe. No bookmark URLs are sent to an external icon service. It requests optional site access for the two configured hosts when you pair. Optional bookmark access lets MikanDash read and edit the current browser profile’s bookmarks directly. The connected view keeps no persistent bookmark copy. It displays HTTP and HTTPS bookmarks without embedded credentials, up to 4096 characters. Managed bookmarks are read-only. Device sync follows your browser settings. Fonts, fallback icons and wallpaper are bundled. Searches go to your chosen provider on submission. There are no analytics or external scripts.
 
 ## Development
 
@@ -63,4 +63,4 @@ npm run package
 
 Browser tests load the ZIP contents in isolated, temporary profiles. The bookmark and sync fixtures pre-grant access, bypassing the native prompt. Sync tests use a simulated notebook and never write to a real server. The distributable ZIP is **dist/MikanDash-extension.zip**.
 
-Nunito, Pirata One and a [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) subset for the Chinese interface are bundled under the [SIL Open Font License](extension/assets/OFL.txt). Characters outside the subset use installed fonts.
+The [bundled brand paths](extension/brands.js) use Simple Icons under [CC0](extension/assets/ICON-LICENSE.md). Nunito, Pirata One and a [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) subset for the Chinese interface are bundled under the [SIL Open Font License](extension/assets/OFL.txt). Characters outside the subset use installed fonts.
