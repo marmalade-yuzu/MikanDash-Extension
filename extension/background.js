@@ -120,7 +120,6 @@ async function run(message) {
     await chrome.alarms.create(alarm, { periodInMinutes: 1 })
   }
   if (!device) return
-  if (message.type === 'clash') return openClash()
   if (message.type === 'disconnect') {
     let revoked = true
     try {
@@ -173,23 +172,3 @@ async function startup() {
 }
 chrome.runtime.onStartup.addListener(startup)
 chrome.runtime.onInstalled.addListener(startup)
-
-// The console keeps its own login. Never attach the notebook credential.
-chrome.action.onClicked.addListener(openClash)
-async function openClash() {
-  const { syncDevice: device } = await storage.get('syncDevice')
-  if (!device) return chrome.tabs.create({ url: chrome.runtime.getURL('index.html#sync') })
-  let url = origin(device.tail) + '/clash/'
-  try {
-    const lan = origin(device.lan) + '/clash/'
-    const r = await fetch(lan, {
-      credentials: 'omit',
-      redirect: 'error',
-      signal: AbortSignal.timeout(1500),
-    })
-    if (r.ok || r.status === 401) url = lan
-  } catch {
-    /* Away from home */
-  }
-  await chrome.windows.create({ type: 'popup', url, width: 560, height: 760 })
-}

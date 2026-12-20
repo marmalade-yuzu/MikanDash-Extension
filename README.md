@@ -27,11 +27,11 @@ Keep that folder in place. To update, export a backup, replace the files in the 
 
 The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **1–9** for visible shortcuts. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
-## MikanSync 与 Clash
+## MikanSync
 
 1. 在 Mac mini 上打开[本机面板](http://127.0.0.1:4180/)，点击 **System → Copy MikanSync code**。配对码仅可使用一次，五分钟内有效，请勿分享。
 2. 在扩展的 **设置 → MikanSync → 配对 Mac** 中粘贴配对码，点击 **配对并同步**，允许访问两个指定的 HTTPS 地址。扩展优先使用局域网，连接失败时尝试 Tailscale。局域网连接需要浏览器信任 Mac 的 HTTPS 证书。
-3. 在 **设置 → MikanSync** 查看上次同步时间，或点击 **立即同步**。点击工具栏中的扩展图标或 **打开 Clash** 即可用独立小窗打开现有的 Clash 控制台。控制台需要单独登录。
+3. 在 **设置 → MikanSync** 查看上次同步时间，或点击 **立即同步**。
 
 待办和生日与原版面板共享，笔记在已配对的扩展之间同步。首次配对会合并两端列表，姓名和日期相同的生日只保留一条。浏览器自行同步书签，MikanSync 不上传书签、文件夹、本地快捷方式或设置。
 

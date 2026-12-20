@@ -859,7 +859,6 @@ new ResizeObserver(() => {
 }).observe($('#links'))
 
 // MikanSync is optional. The device credential lives outside dashboard backups.
-const syncPanel = $('#syncPanel')
 let reviewId
 async function renderSync() {
   const { syncDevice, syncStatus: s } = await chrome.storage.local.get(['syncDevice', 'syncStatus'])
@@ -916,17 +915,11 @@ $('#syncPair').onsubmit = async (e) => {
   }
 }
 $('#syncNow').onclick = () => sendSync('now')
-$('#openClash').onclick = () => sendSync('clash')
 $('#unpair').onclick = () => {
   if (confirm('确定断开同步吗？本机将保留记事本副本。')) sendSync('disconnect')
 }
 $('#keepLocal').onclick = () => sendSync('now', { resolution: { id: reviewId, choice: 'local' } })
 $('#keepServer').onclick = () => sendSync('now', { resolution: { id: reviewId, choice: 'server' } })
 await renderSync()
-if (location.hash === '#sync') {
-  $('#settings').click()
-  if (!$('#syncSetup').hidden) $('#syncSetup').click()
-  syncPanel.scrollIntoView()
-}
 chrome.runtime.sendMessage({ type: 'wake' })
 window.addEventListener('online', () => chrome.runtime.sendMessage({ type: 'now' }))
