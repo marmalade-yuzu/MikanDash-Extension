@@ -177,9 +177,9 @@ test('grid preferences support old backups and reject invalid dimensions', () =>
   assert.equal(validate(dashboard).settings.layout.columns, 5)
 })
 
-test('known Mac server apps sharing one hostname have distinct fallback artwork', async () => {
-  const { fallbackIcon } = await import('../extension/icons.js')
-  const path = (route) => fallbackIcon(new URL('https://mini.test.ts.net' + route), 'Renamed')
+test('known Mac server apps sharing one hostname have distinct artwork', async () => {
+  const { artworkFor } = await import('../extension/icons.js')
+  const path = (route) => artworkFor(new URL('https://mini.test.ts.net' + route), 'Renamed')
   const apps = [
     '/postingdesk/',
     '/deerbrowse/',
@@ -192,6 +192,26 @@ test('known Mac server apps sharing one hostname have distinct fallback artwork'
   assert.equal(new Set(apps).size, 7)
   assert(!apps.includes('globe'))
   assert.equal(path('/deerbrowse/search'), 'deerbrowse')
-  assert.equal(fallbackIcon(new URL('https://t.bilibili.com/')), 'bilibili')
-  assert.equal(fallbackIcon(new URL('https://example.com/workout/')), 'globe')
+  assert.equal(artworkFor(new URL('https://t.bilibili.com/')), 'bilibili')
+  assert.equal(artworkFor(new URL('https://en.wikipedia.org/wiki/Test')), 'wikipedia.org')
+  assert.equal(artworkFor(new URL('https://item.taobao.com/')), 'taobao.com')
+  assert.equal(artworkFor(new URL('https://example.com/workout/')), 'globe')
+})
+
+test('favicon masks preserve silhouettes and contrast on light and dark backgrounds', async () => {
+  const { faviconMask } = await import('../extension/icons.js')
+  const mask = (...pixels) => {
+    const data = new Uint8ClampedArray(pixels.flat())
+    return faviconMask({ data, width: pixels.length, height: 1 })?.data.filter(
+      (_, i) => i % 4 === 3,
+    )
+  }
+  const light = [255, 255, 255, 255]
+  const dark = [0, 0, 130, 255]
+  const clear = [0, 0, 0, 0]
+  assert.deepEqual([...mask(clear, dark, clear)], [0, 255, 0])
+  assert.deepEqual([...mask(light, dark, light)], [38, 255, 38])
+  assert.deepEqual([...mask(dark, light, dark)], [38, 255, 38])
+  assert.equal(mask(clear, clear), undefined)
+  assert.equal(mask(light, light), undefined)
 })

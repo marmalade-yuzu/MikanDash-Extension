@@ -397,13 +397,13 @@ kbd {
   color: var(--accent);
   pointer-events: none;
 }
-.siteIcon img,
+.siteIcon canvas,
 .siteIcon svg {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.siteIcon img {
+.siteIcon canvas {
   border-radius: 4px;
 }
 .siteIcon .brand {

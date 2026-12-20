@@ -67,6 +67,8 @@ export function icon(name) {
 }
 
 const brands = {
+  'wikipedia.org': 'wikipedia.org',
+  'taobao.com': 'taobao.com',
   'youtube.com': 'youtube',
   'youtu.be': 'youtube',
   'bilibili.com': 'bilibili',
@@ -91,7 +93,7 @@ function isAppHost(host) {
   )
 }
 
-export function fallbackIcon(url, name) {
+export function artworkFor(url, name) {
   const host = url.hostname.replace(/^www\./, '')
   if (isAppHost(host)) {
     const route = url.pathname.split('/')[1].toLowerCase()
@@ -129,7 +131,50 @@ function pixels(img) {
   canvas.width = canvas.height = 32
   const ctx = canvas.getContext('2d')
   ctx.drawImage(img, 0, 0, 32, 32)
-  return new Uint32Array(ctx.getImageData(0, 0, 32, 32).data.buffer)
+  return ctx.getImageData(0, 0, 32, 32)
+}
+
+// Preserve transparent silhouettes and use differences in brightness to cut
+// lettering and other details out of opaque icons. Cache only the mask so
+// changing themes can recolor it without another favicon lookup.
+export function faviconMask(image) {
+  const { data } = image
+  let min = 255,
+    max = 0,
+    sum = 0,
+    count = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const light = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2])
+    data[i] = light
+    if (data[i + 3] < 128) continue
+    min = Math.min(min, light)
+    max = Math.max(max, light)
+    sum += light
+    count++
+  }
+  if (!count) return null
+  const solid = count >= image.width * image.height * 0.65
+  if (max - min < 24) return count === image.width * image.height ? null : image
+  const lightBackground = solid && sum / count > (min + max) / 2
+  const floor = solid ? 0.15 : 0.5
+  for (let i = 0; i < data.length; i += 4) {
+    const tone = (data[i] - min) / (max - min)
+    const ink = lightBackground ? 1 - tone : tone
+    data[i + 3] *= floor + (1 - floor) * Math.max(0, Math.min(1, ink))
+  }
+  return image
+}
+
+function paintIcon(holder, mask) {
+  const canvas = document.createElement('canvas')
+  canvas.width = mask.width
+  canvas.height = mask.height
+  const ctx = canvas.getContext('2d')
+  ctx.putImageData(mask, 0, 0)
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = getComputedStyle(holder).color
+  ctx.fillRect(0, 0, mask.width, mask.height)
+  holder.replaceChildren(canvas)
 }
 
 function cachedIcon(page) {
@@ -138,7 +183,8 @@ function cachedIcon(page) {
     placeholder ??= loadIcon('https://missing-favicon.invalid/').then(pixels)
     const pending = Promise.all([loadIcon(page), placeholder])
       .then(([img, empty]) => {
-        return pixels(img).some((value, i) => value !== empty[i]) ? img : null
+        const image = pixels(img)
+        return image.data.some((value, i) => value !== empty.data[i]) ? faviconMask(image) : null
       })
       .catch(() => null)
     cache.set(page, pending)
@@ -148,18 +194,19 @@ function cachedIcon(page) {
 
 export function siteIcon(link) {
   const url = new URL(link.url)
-  const fallback = fallbackIcon(url, link.name)
+  const artwork = artworkFor(url, link.name)
   const holder = document.createElement('i')
   holder.className = 'siteIcon'
   holder.setAttribute('aria-hidden', 'true')
-  holder.append(icon(fallback))
-  cachedIcon(url.href).then(async (img) => {
+  holder.append(icon(artwork))
+  if (artwork !== 'globe') return holder
+
+  cachedIcon(url.href).then(async (mask) => {
     if (!holder.isConnected) return
-    // Unvisited deep links can reuse a visited homepage's icon, except
-    // for known apps sharing one host with the dashboard.
+    // Private apps can share a hostname but have different icons.
     const home = url.origin + '/'
-    if (!img && !isAppHost(url.hostname) && url.href !== home) img = await cachedIcon(home)
-    if (img && holder.isConnected) holder.replaceChildren(img.cloneNode())
+    if (!mask && !isAppHost(url.hostname) && url.href !== home) mask = await cachedIcon(home)
+    if (mask && holder.isConnected) paintIcon(holder, mask)
   })
   return holder
 }

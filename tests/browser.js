@@ -55,7 +55,14 @@ try {
   assert.equal(await page.locator('#links a').count(), 12)
   assert(await page.isHidden('#tilePager'))
   assert.equal(await page.locator('#links kbd, .monogram').count(), 0)
-  assert.equal(await page.locator('#links .siteIcon').count(), 12)
+  assert.equal(await page.locator('#links .siteIcon svg').count(), 12)
+  assert.equal(
+    await page
+      .locator('#links .siteIcon .brand')
+      .first()
+      .evaluate((svg) => getComputedStyle(svg).fill),
+    'rgb(213, 179, 241)',
+  )
   await page.locator('h1').click()
   const tabURL = page.url()
   for (const digit of '0123456789') await key(digit)
@@ -263,14 +270,51 @@ try {
   await fill('#linkName', 'Icon test')
   await fill('#url', fixtureURL)
   await click('#saveLink')
-  await wait('#links a[title^="Icon test"] .siteIcon img')
+  const iconTile = '#links a[title^="Icon test"] .siteIcon canvas'
+  const checkTint = async (selector, rgb) => {
+    await wait(selector)
+    const tinted = await page
+      .locator(selector)
+      .first()
+      .evaluate((canvas, color) => {
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        let painted = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 100) continue
+          if (color.some((c, j) => Math.abs(c - data[i + j]) > 2)) return false
+          painted++
+        }
+        return painted > 10
+      }, rgb)
+    assert(tinted, 'Expected only the theme accent on ' + selector)
+  }
+  await checkTint(iconTile, [171, 227, 192])
+  // The same browser cache entry must adapt when the theme changes.
+  await click('#settings')
+  await page.selectOption('[name=theme]', 'Plum')
+  await click('#preferences .primary')
+  await wait('body[data-theme=Plum]')
+  const lavender = [213, 179, 241]
+  await checkTint(iconTile, lavender)
+  // A matching built-in icon wins even when the exact page has a cached favicon.
+  assert(
+    await page.evaluate(async (url) => {
+      const { siteIcon } = await import(chrome.runtime.getURL('icons.js'))
+      const known = siteIcon({ url, name: 'MikanDash' })
+      document.body.append(known)
+      await new Promise(requestAnimationFrame)
+      const vector = !!known.querySelector('svg')
+      known.remove()
+      return vector
+    }, fixtureURL),
+  )
   await click('#all')
-  await wait('#results a[title^="Icon test"] .siteIcon img')
+  await checkTint('#results a[title^="Icon test"] .siteIcon canvas', lavender)
   await click('#editSites')
-  await wait('#results label .siteIcon img')
+  await checkTint('#results label .siteIcon canvas', lavender)
   await key('Escape')
   await click('#arrange')
-  await wait('.layoutTile[title^="Icon test"] .siteIcon img')
+  await checkTint('.layoutTile[title^="Icon test"] .siteIcon canvas', lavender)
   await click('#finishLayout')
   await seed.close()
   await click('#settings')
