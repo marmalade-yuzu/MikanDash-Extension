@@ -230,6 +230,7 @@ const granted = mkdtempSync(join(tmpdir(), 'mikandash-bookmarks-'))
 const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']))
 manifest.permissions.push(...manifest.optional_permissions)
 delete manifest.optional_permissions
+manifest.host_permissions = ['https://192.168.0.17/*', 'https://mini.test.ts.net/*']
 mkdirSync(join(granted, 'assets'))
 for (const [file, bytes] of Object.entries(files)) writeFileSync(join(granted, file), bytes)
 writeFileSync(join(granted, 'manifest.json'), JSON.stringify(manifest))
@@ -443,6 +444,77 @@ try {
   console.log(
     'Live browser bookmark changes, direct edits, folders, reordering and confirmed deletion passed',
   )
+
+  await page.keyboard.press('Escape')
+  // Exercise the packaged service worker with a disposable notebook. Never
+  // send a test write to a real dashboard, even on machines running one.
+  const worker = session.serviceWorkers()[0] || (await session.waitForEvent('serviceworker'))
+  await worker.evaluate(() => {
+    self.mode = 'tail'
+    self.version = 1
+    self.data = {
+      tasks: [],
+      birthdays: [{ id: 'birthday', name: 'Lee', month: 6, day: 7 }],
+      notes: '',
+    }
+    self.fetch = async (url, opts) => {
+      if (self.mode === 'offline' || (self.mode === 'tail' && url.startsWith('https://192.')))
+        throw Error('Offline')
+      if (url.endsWith('/pair')) return Response.json({ token: 'a'.repeat(43) })
+      if (url.endsWith('/disconnect')) return Response.json({})
+      const body = JSON.parse(opts.body)
+      if (body.data) {
+        if (body.revision !== self.version) return Response.json({}, { status: 409 })
+        self.version++
+        self.data = body.data
+      }
+      return Response.json({ data: self.data, revision: self.version })
+    }
+  })
+  await page.click('#settings')
+  await page.click('#syncSetup')
+  await page.fill('#syncCode', 'mikan1|192.168.0.17|mini.test.ts.net|' + 'x'.repeat(43))
+  await page.click('#syncPair button')
+  await page.waitForFunction(() =>
+    document.querySelector('#syncState').textContent.includes('已通过 Tailscale 同步'),
+  )
+  assert.match(await page.textContent('#upcoming'), /Lee/)
+  await page.keyboard.press('Escape')
+  await worker.evaluate(() => {
+    self.mode = 'offline'
+  })
+  await page.fill('#task', 'offline todo')
+  await page.press('#task', 'Enter')
+  await page.click('[data-page=notes]')
+  await page.fill('#memo', 'draft')
+  await page.waitForFunction(() =>
+    document.querySelector('#syncState').textContent.includes('离线'),
+  )
+  await worker.evaluate(() => {
+    self.mode = 'lan'
+    self.version++
+    self.data.notes = 'other device'
+    self.data.birthdays = []
+  })
+  await page.click('#settings')
+  await page.click('#syncNow')
+  await page.waitForSelector('#syncReview')
+  assert.match(await page.textContent('#syncDiff'), /other device/)
+  await page.click('#keepLocal')
+  await page.waitForFunction(() =>
+    document.querySelector('#syncState').textContent.includes('已通过局域网同步'),
+  )
+  const snapshot = await worker.evaluate(() => self.data)
+  assert.deepEqual(Object.keys(snapshot).sort(), ['birthdays', 'notes', 'tasks'])
+  assert.deepEqual(
+    snapshot.tasks.map((row) => row.text),
+    ['Local task', 'offline todo'],
+  )
+  assert.equal(snapshot.notes, 'draft')
+  assert.deepEqual(snapshot.birthdays, [])
+  assert.equal(await page.textContent('#upcoming'), '生日提醒')
+  assert.equal(await browserItems(), 1)
+  console.log('Pairing, LAN fallback, offline edits, review and reconnect passed')
 } finally {
   await session.close()
   rmSync(granted, { recursive: true, force: true })

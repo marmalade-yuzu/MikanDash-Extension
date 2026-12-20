@@ -191,6 +191,39 @@
         </div>
         <div class="row"><button class="primary right">保存设置</button></div>
       </form>
+      <hr />
+      <section id="syncPanel">
+        <div class="row">
+          <strong>MikanSync</strong>
+          <button id="syncSetup" class="right">配对 Mac</button>
+          <button id="syncNow" class="right" hidden>立即同步</button>
+        </div>
+        <small id="syncState" role="status">通过局域网或 Tailscale 同步待办、笔记和生日。</small>
+        <div id="syncControls" hidden>
+          <div id="syncReview" hidden>
+            <p>请选择要保留的版本。选择会应用到以下所有冲突，其他改动会自动合并。</p>
+            <pre id="syncDiff"></pre>
+            <div class="row wrap">
+              <button id="keepLocal">保留本机修改</button>
+              <button id="keepServer">保留服务器修改</button>
+            </div>
+          </div>
+          <div class="row wrap">
+            <button id="openClash">打开 Clash ↗</button>
+            <button id="unpair" class="right">断开配对</button>
+          </div>
+        </div>
+        <form id="syncPair" hidden autocomplete="off">
+          <small
+            >在 Mac mini 上打开
+            <a href="http://127.0.0.1:4180/" target="_blank" rel="noopener">MikanDash</a> → System →
+            Copy MikanSync code，在五分钟内粘贴配对码。</small
+          >
+          <label>配对码<input type="password" id="syncCode" autocomplete="off" required /></label>
+          <small>配对会合并本机和 Mac 上的记事本。MikanSync 不会上传书签、快捷方式或设置。</small>
+          <button class="primary">配对并同步</button>
+        </form>
+      </section>
       <section id="bookmarkSettings">
         <hr />
         <div class="row">

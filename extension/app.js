@@ -1,3 +1,4 @@
+import { pairing } from './sync.js'
 import {
   daysUntil,
   defaults,
@@ -778,6 +779,8 @@ $('#file').onchange = async (e) => {
   } catch {
     return notify('MikanDash 备份无效，现有数据未更改。')
   }
+  if ((await chrome.storage.local.get('syncDevice')).syncDevice)
+    return notify('恢复本地备份前，请先断开 MikanSync。')
   if (!confirm('确定用这份备份覆盖 MikanDash 的全部本地数据吗？')) return
   await change((d) => {
     for (const key of Object.keys(d)) d[key] = backup[key]
@@ -854,3 +857,76 @@ new ResizeObserver(() => {
   pageSize = capacity
   renderTiles(Math.floor(first / pageSize))
 }).observe($('#links'))
+
+// MikanSync is optional. The device credential lives outside dashboard backups.
+const syncPanel = $('#syncPanel')
+let reviewId
+async function renderSync() {
+  const { syncDevice, syncStatus: s } = await chrome.storage.local.get(['syncDevice', 'syncStatus'])
+  $('#syncSetup').hidden = !!syncDevice
+  $('#syncNow').hidden = $('#syncControls').hidden = !syncDevice
+  if (syncDevice) $('#syncPair').hidden = true
+  $('#syncState').textContent = s?.at
+    ? (s.message === 'LAN' ? '已通过局域网同步' : '已通过 Tailscale 同步') +
+      ' · ' +
+      new Date(s.at).toLocaleString()
+    : s?.message || '通过局域网或 Tailscale 同步待办、笔记和生日。'
+  $('#syncReview').hidden = !s?.conflicts
+  $('#settings').classList.toggle('needsReview', !!s?.conflicts)
+  reviewId = s?.id
+  const show = (v) => (typeof v === 'string' ? v : (JSON.stringify(v) ?? '（已删除）'))
+  $('#syncDiff').textContent =
+    s?.conflicts
+      ?.map((c) => c.label + '\n本机 · ' + show(c.here) + '\n服务器 · ' + show(c.there))
+      .join('\n\n') || ''
+}
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (changes.syncDevice || changes.syncStatus) renderSync()
+})
+async function sendSync(type, options = {}) {
+  const message = await chrome.runtime.sendMessage({ type, ...options })
+  if (message) notify(message)
+}
+$('#syncSetup').onclick = () => {
+  $('#syncPair').hidden = !$('#syncPair').hidden
+  if (!$('#syncPair').hidden) $('#syncCode').focus()
+}
+$('#syncPair').onsubmit = async (e) => {
+  e.preventDefault()
+  const code = $('#syncCode').value
+  let invite
+  try {
+    invite = pairing(code)
+  } catch (error) {
+    return notify(error.message)
+  }
+  const { lan, tail } = invite
+  const origins = [lan, tail].map((h) => 'https://' + h + '/*')
+  if (!(await chrome.permissions.request({ origins })))
+    return notify('请允许访问这两个地址以完成配对。')
+  $('#syncCode').value = ''
+  const button = $('#syncPair button')
+  button.disabled = true
+  button.textContent = '正在配对…'
+  try {
+    await sendSync('pair', { code })
+  } finally {
+    button.disabled = false
+    button.textContent = '配对并同步'
+  }
+}
+$('#syncNow').onclick = () => sendSync('now')
+$('#openClash').onclick = () => sendSync('clash')
+$('#unpair').onclick = () => {
+  if (confirm('确定断开同步吗？本机将保留记事本副本。')) sendSync('disconnect')
+}
+$('#keepLocal').onclick = () => sendSync('now', { resolution: { id: reviewId, choice: 'local' } })
+$('#keepServer').onclick = () => sendSync('now', { resolution: { id: reviewId, choice: 'server' } })
+await renderSync()
+if (location.hash === '#sync') {
+  $('#settings').click()
+  if (!$('#syncSetup').hidden) $('#syncSetup').click()
+  syncPanel.scrollIntoView()
+}
+chrome.runtime.sendMessage({ type: 'wake' })
+window.addEventListener('online', () => chrome.runtime.sendMessage({ type: 'now' }))

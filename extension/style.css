@@ -1002,3 +1002,30 @@ li small {
     transition: none !important;
   }
 }
+
+#syncPair input {
+  width: 100%;
+}
+#syncPair a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+#syncDiff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  background: var(--dark);
+  padding: 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+}
+#syncReview {
+  margin-bottom: 18px;
+}
+#settings.needsReview::after {
+  content: '!';
+  font-weight: bold;
+  color: var(--accent);
+}
