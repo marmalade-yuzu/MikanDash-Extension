@@ -122,6 +122,7 @@ try {
           (s) => style(s).backgroundColor,
         ),
         base: style('body').backgroundColor,
+        icon: style('#links .siteIcon').color,
       }
     })
     assert.equal(colors.pattern, 'none')
@@ -129,7 +130,10 @@ try {
     const office = theme === 'Office'
     assert.deepEqual(colors.schemes, Array(3).fill(office ? 'light' : 'dark'))
     assert.deepEqual(colors.surfaces, Array(4).fill(office ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)'))
-    if (!office) assert.equal(colors.base, 'rgb(0, 0, 0)')
+    if (!office) {
+      assert.equal(colors.base, 'rgb(0, 0, 0)')
+      assert.equal(colors.icon, 'rgb(243, 168, 200)')
+    }
     await page.screenshot({ path: `dist/${theme}.png` })
   }
   await click('#settings')
