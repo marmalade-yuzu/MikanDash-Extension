@@ -5,7 +5,7 @@ export const engines = {
   Brave: 'https://search.brave.com/search?q={q}',
   Baidu: 'https://www.baidu.com/s?wd={q}',
 }
-export const themes = ['Plum', 'Midnight', 'Forest', 'Rose']
+export const themes = ['Plum', 'Midnight', 'Forest', 'Rose', 'Office', 'OLED']
 export const defaults = {
   title: 'MikanDash',
   theme: 'Plum',

@@ -28,6 +28,8 @@
   box-sizing: border-box;
 }
 [hidden],
+/* Wait for local settings before painting controls in the default theme. */
+body:not([data-theme]) > :is(header, main),
 :empty:is(#folders, #taskList) {
   display: none !important;
 }
@@ -53,6 +55,9 @@ body {
     var(--chinese);
   font-synthesis: none;
   color-scheme: dark;
+}
+body:not([data-theme]) {
+  background: #000;
 }
 body[data-font='cute'] {
   font-family: Baloo, KuaiLe, var(--chinese);
@@ -93,6 +98,28 @@ body[data-theme='Rose'] {
   --accent: #ffbcd1;
   --pink: #f6d1af;
   --light: #e5cbd5;
+}
+body[data-theme='Office'] {
+  color-scheme: light;
+  --base: #f1f5f9;
+  --surface: #fff;
+  --dark: #fff;
+  --accent: #245ba4;
+  --pink: #116e73;
+  --text: #192d44;
+  --light: #4a6076;
+  --edge: #cdd9e5;
+  --shadow: 0 4px 14px #203f6410;
+}
+body[data-theme='OLED'] {
+  --base: #000;
+  --surface: #000;
+  --dark: #000;
+  --accent: #89d7c4;
+  --pink: #a3bff0;
+  --text: #dce2e6;
+  --light: #a0aab4;
+  --edge: #30383c;
 }
 body.pattern::before {
   content: '';
@@ -363,7 +390,7 @@ kbd {
   padding: 0 14px;
   height: 100%;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  background: var(--tile, color-mix(in srgb, var(--surface) 80%, transparent));
   border: 1px solid var(--edge);
 }
 #links .layoutTile {
@@ -487,7 +514,7 @@ kbd {
   color: var(--pink);
 }
 #folders button:nth-child(even) svg {
-  color: #9de7dc;
+  color: var(--folder-alt, #9de7dc);
 }
 #folders button {
   overflow-wrap: anywhere;
@@ -539,7 +566,7 @@ aside {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f6ede1;
+  background: var(--paper, #f6ede1);
   border-radius: 6px 24px 24px 6px;
   box-shadow:
     inset 4px 0 12px #69475325,
@@ -648,11 +675,11 @@ progress {
   appearance: none;
 }
 progress::-webkit-progress-bar {
-  background: #dfd3df;
+  background: var(--track, #dfd3df);
   border-radius: 6px;
 }
 progress::-webkit-progress-value {
-  background: #9d70ae;
+  background: var(--mark, #9d70ae);
   border-radius: inherit;
 }
 #empty {
@@ -665,6 +692,9 @@ progress::-webkit-progress-value {
 }
 #empty img {
   width: 128px;
+}
+#empty svg {
+  display: none;
 }
 ul {
   list-style: none;
@@ -691,14 +721,14 @@ li button svg {
 }
 #taskList input[type='checkbox'] {
   appearance: none;
-  border: 1.5px solid #a07ca4;
+  border: 1.5px solid var(--control-edge, #a07ca4);
   border-radius: 50%;
   width: 15px;
   height: 15px;
 }
 #taskList input:checked {
-  background: #9667a6;
-  box-shadow: inset 0 0 0 3px #f6ede1;
+  background: var(--mark, #9667a6);
+  box-shadow: inset 0 0 0 3px var(--paper, #f6ede1);
 }
 #taskList input:checked + button {
   text-decoration: line-through;
@@ -722,7 +752,7 @@ li button svg {
   display: flex;
   margin-top: auto;
   align-items: center;
-  border-bottom: 1px dashed #ab92a7;
+  border-bottom: 1px dashed var(--control-edge, #ab92a7);
 }
 #addTask:focus-within {
   border-bottom: 2px solid var(--muted);
@@ -812,8 +842,8 @@ li button svg {
 }
 #chatForm {
   gap: 6px;
-  border: 1px solid #bdabbc;
-  background: #fffaf566;
+  border: 1px solid var(--control-edge, #bdabbc);
+  background: var(--paper, #fffaf566);
   border-radius: 14px;
   padding: 9px 8px 9px 12px;
 }
@@ -843,7 +873,7 @@ dialog {
   padding: 27px;
   color: var(--text);
   scrollbar-width: thin;
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 dialog::backdrop {
   background: #130e20a8;
@@ -1052,6 +1082,95 @@ li small {
   box-shadow: 0 3px 24px #150d2566;
   max-width: 90%;
   width: max-content;
+}
+/* Flat themes use the dashboard palette throughout the notebook. */
+body:is([data-theme='Office'], [data-theme='OLED']) {
+  --tile: var(--surface);
+  --folder-alt: var(--accent);
+  background: var(--base);
+
+  h1 img,
+  .time img,
+  .rings,
+  .ribbon,
+  #empty img,
+  #chatLog:empty::before {
+    display: none;
+  }
+  h1,
+  #day {
+    font-family: inherit;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    text-shadow: none;
+  }
+  h1 {
+    font-size: clamp(36px, 4.2vw, 60px);
+  }
+  #search,
+  .paper {
+    border-radius: 16px;
+    box-shadow: var(--shadow, none);
+  }
+  #search:focus-within {
+    box-shadow: 0 0 0 3px var(--edge);
+  }
+  #search button,
+  #links :is(a, .layoutTile) {
+    border-radius: 10px;
+  }
+  aside {
+    --ink: var(--text);
+    --muted: var(--light);
+    --line: var(--edge);
+    --paper: var(--surface);
+    --track: var(--edge);
+    --mark: var(--accent);
+    --control-edge: var(--light);
+    color-scheme: inherit;
+  }
+  .paper {
+    border: 1px solid var(--edge);
+    padding: 24px 8%;
+  }
+  #pages button {
+    background: var(--surface);
+    color: var(--light);
+    border: 1px solid var(--edge);
+    box-shadow: none;
+  }
+  #pages [aria-pressed='true'] {
+    color: var(--accent);
+    border-color: currentColor;
+    box-shadow: inset 3px 0 currentColor;
+    outline: none;
+  }
+  #pages button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #empty svg {
+    display: block;
+    width: 44px;
+    height: 44px;
+    padding: 9px;
+    border: 1px solid var(--edge);
+    border-radius: 50%;
+    color: var(--accent);
+  }
+  #chatLog .outgoing {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+  #chatForm:focus-within {
+    border-color: var(--accent);
+  }
+  #chatSend {
+    background: var(--accent);
+    color: var(--dark);
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
 }
 @media (min-width: 601px) {
   #links.compactTiles :is(a, .layoutTile) {

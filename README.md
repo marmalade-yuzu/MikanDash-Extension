@@ -13,9 +13,11 @@ A gothic new-tab launcher and notebook. Use it locally in one browser profile, o
 
 Keep that folder in place. To update, export a backup, replace the files in the same folder, then click **Reload** on the Extensions page. Removing the extension deletes its local data.
 
-## Language and font
+## Language, font and theme
 
 Open **设置 → 语言 / Language**, select **English** or **简体中文**, then save. Choose **Classic** (经典) or **Cute & rounded** (可爱圆体) separately under **Font** (字体). Both fonts work offline. Existing profiles start with Simplified Chinese and Classic. These preferences are local to each browser profile and included in backups.
+
+In **Settings → Theme (this device)**, choose **Office** for a light background with blue accents or **OLED Black** for pure black across the dashboard and notebook. Both hide the wallpaper pattern. Switching back restores your pattern preference. Each browser profile keeps its own theme, even when paired with MikanSync.
 
 ## 使用指南
 
@@ -29,6 +31,7 @@ Open **设置 → 语言 / Language**, select **English** or **简体中文**, t
 - 在 **管理浏览器书签** 中按关键词或文件夹筛选，勾选后可批量删除。**全选** 包括尚未展开的匹配结果。切换筛选条件会保留选择，**清空选择** 可取消全部勾选。**确认删除会直接删除浏览器中的书签。**
 - **断开连接** 后，主页恢复显示本地快捷方式，包括以前保存的副本。未连接时的编辑只影响本地快捷方式。初始的 12 个网站不会自动写入浏览器书签。
 - 在 **设置** 中可以选择简体中文或英文界面，并在经典和可爱圆体之间切换。还可以更改标题、主题、背景、时钟、记事本和搜索引擎。自定义搜索网址需要包含 `{q}`，例如 `https://example.com/search?q={q}`。
+- 在 **设置 → 主题（仅本机）** 中可选浅色蓝灰的 **办公** 或使用纯黑背景和记事本的 **OLED 纯黑**。两款主题都隐藏背景图案，切回原主题时会恢复之前的图案设置。主题保存在当前浏览器配置中，不参与 MikanSync 同步。
 - 在 **待办** 中点击文字即可编辑，按 Enter 保存，按 Esc 取消。**笔记** 自动保存，多标签页同时编辑时以最后保存的内容为准。
 - **生日提醒** 显示最近的生日。2 月 29 日的生日在平年按 2 月 28 日提醒。
 

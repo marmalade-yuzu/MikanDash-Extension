@@ -961,7 +961,15 @@ document.addEventListener('visibilitychange', tick)
 
 // Preferences and backups
 const fields = $('#preferences').elements
-const themeLabels = { Plum: '梅紫', Midnight: '午夜', Forest: '森林', Rose: '玫瑰' }
+const themeLabels = {
+  Plum: '梅紫',
+  Midnight: '午夜',
+  Forest: '森林',
+  Rose: '玫瑰',
+  Office: '办公',
+  OLED: 'OLED 纯黑',
+}
+const supportsPattern = (theme) => theme !== 'Office' && theme !== 'OLED'
 function engineLabel(name) {
   return { Google: t('谷歌'), Bing: t('必应'), Baidu: t('百度'), Custom: t('自定义') }[name] || name
 }
@@ -974,12 +982,16 @@ function localizeOptions() {
 fields.engine.onchange = () => {
   $('#custom').hidden = fields.engine.value !== 'Custom'
 }
+fields.theme.onchange = () => {
+  fields.pattern.closest('label').hidden = !supportsPattern(fields.theme.value)
+}
 $('#settings').onclick = () => {
   for (const key of Object.keys(defaults)) {
     const field = fields.namedItem(key)
     field[field.type === 'checkbox' ? 'checked' : 'value'] = data.settings[key]
   }
   fields.engine.onchange()
+  fields.theme.onchange()
   $('#options').showModal()
 }
 $('#preferences').onsubmit = async (e) => {
@@ -1056,7 +1068,7 @@ function renderSettings() {
   const split = display.match(/^(.+?)([A-Z][a-z]+)$/)
   heading.replaceChildren(split ? split[1] : display, el('em', split?.[2] || ''))
   measureTitle()
-  document.body.classList.toggle('pattern', s.pattern)
+  document.body.classList.toggle('pattern', s.pattern && supportsPattern(s.theme))
   document.body.classList.toggle('keys', s.keys)
   $('[data-mode="todo"]').hidden = !s.notebook
   selectMode(mode === 'todo' && !s.notebook ? 'web' : mode, false)

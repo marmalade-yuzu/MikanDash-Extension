@@ -103,6 +103,41 @@ try {
   await key('r')
   assert.equal(await page.getAttribute('[data-mode=web]', 'aria-pressed'), 'true')
   await page.screenshot({ path: 'dist/dashboard.png' })
+  for (const theme of ['Office', 'OLED']) {
+    await click('#settings')
+    await page.selectOption('[name=theme]', theme)
+    assert(await page.isHidden('[name=pattern]'))
+    await click('#preferences .primary')
+    await wait(`body[data-theme=${theme}]`)
+    await page.reload()
+    await wait(`body[data-theme=${theme}] #links a`)
+    assert(await page.isHidden('h1 img'))
+    const colors = await page.evaluate(() => {
+      const style = (selector) => getComputedStyle(document.querySelector(selector))
+      return {
+        pattern: getComputedStyle(document.body, '::before').content,
+        wallpaper: style('body').backgroundImage,
+        schemes: ['body', 'aside', '#options'].map((s) => style(s).colorScheme),
+        surfaces: ['#search', '#links a', '.paper', '#options'].map(
+          (s) => style(s).backgroundColor,
+        ),
+        base: style('body').backgroundColor,
+      }
+    })
+    assert.equal(colors.pattern, 'none')
+    assert.equal(colors.wallpaper, 'none')
+    const office = theme === 'Office'
+    assert.deepEqual(colors.schemes, Array(3).fill(office ? 'light' : 'dark'))
+    assert.deepEqual(colors.surfaces, Array(4).fill(office ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)'))
+    if (!office) assert.equal(colors.base, 'rgb(0, 0, 0)')
+    await page.screenshot({ path: `dist/${theme}.png` })
+  }
+  await click('#settings')
+  await page.selectOption('[name=theme]', 'Plum')
+  assert(await page.isVisible('[name=pattern]'))
+  assert(await page.isChecked('[name=pattern]'))
+  await click('#preferences .primary')
+  await wait('body.pattern[data-theme=Plum]')
   async function setTitle(name) {
     await click('#settings')
     await fill('[name=title]', name)
@@ -725,6 +760,7 @@ try {
     self.mode = 'tail'
     self.version = 1
     self.data = {
+      settings: { theme: 'Office' },
       tasks: [],
       birthdays: [{ id: 'birthday', name: 'Lee', month: 6, day: 7 }],
       notes: '',
@@ -744,6 +780,10 @@ try {
     }
   })
   await page.click('#settings')
+  await page.selectOption('[name=theme]', 'OLED')
+  await page.click('#preferences .primary')
+  await page.waitForSelector('body[data-theme=OLED]')
+  await page.click('#settings')
   await page.click('#syncSetup')
   await page.fill('#syncCode', 'mikan1|192.168.0.17|mini.test.ts.net|' + 'x'.repeat(43))
   await page.click('#syncPair button')
@@ -751,6 +791,7 @@ try {
     document.querySelector('#syncState').textContent.includes('已通过 Tailscale 同步'),
   )
   assert.match(await page.textContent('#upcoming'), /Lee/)
+  assert.equal(await page.getAttribute('body', 'data-theme'), 'OLED')
   await page.keyboard.press('Escape')
   await worker.evaluate(() => {
     self.mode = 'offline'
