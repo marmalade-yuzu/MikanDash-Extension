@@ -34,8 +34,9 @@ In **Settings → Theme (this device)**, choose **Office** for a light backgroun
 - 在 **设置 → 主题（仅本机）** 中，**办公** 采用浅灰底和蓝色点缀，**OLED 纯黑** 采用纯黑底和粉色点缀。两款主题都隐藏背景图案，切回原主题时会恢复之前的图案设置。主题保存在当前浏览器配置中，不参与 MikanSync 同步。
 - 在 **待办** 中点击文字即可编辑，按 Enter 保存，按 Esc 取消。**笔记** 自动保存，多标签页同时编辑时以最后保存的内容为准。
 - **生日提醒** 显示最近的生日。2 月 29 日的生日在平年按 2 月 28 日提醒。
+- 默认打开新标签页就能按 **Q** 或 **/** 搜索网页、按 **W** 查找网站、按 **E** 添加待办，配对后还可按 **R** 询问 T3。地址栏会显示扩展网址。按 **Ctrl+L**（Mac 上按 **⌘L**）可直接输入网址。关闭 **设置 → 键盘快捷键** 后，新标签页会默认聚焦地址栏。
 
-The browser initially focuses its address bar. With focus on the page and outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **R** for T3 after pairing your Mac. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
+With keyboard shortcuts enabled, new tabs focus the dashboard and show the extension URL. Press **Ctrl+L** (**⌘L** on Mac) to use the address bar, or turn off **Settings → Keyboard shortcuts** to focus it by default. Outside a text field, use **Q** or **/** for Web, **W** for Sites, **E** for Todo and **R** for T3 after pairing your Mac. Enter in the site filter opens the first match. Shift+Enter opens a web search or matched site in a new tab.
 
 ## T3 Code
 

@@ -50,16 +50,24 @@ async function checkHeading(page, singleLine = true) {
     assert.equal(metrics.lines, 1, 'Title wrapped at ' + page.viewportSize().width + 'px')
 }
 
-async function dashboard() {
-  const p = await ctx.newPage()
+async function dashboard(keys = true) {
+  const worker = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'))
+  const [p] = await Promise.all([
+    ctx.waitForEvent('page'),
+    worker.evaluate(() => chrome.tabs.create({})),
+  ])
   p.setDefaultTimeout(5000)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  await p.goto('chrome://newtab/')
   await p.waitForSelector('#links a')
   assert.match(await p.evaluate(() => location.href), /^chrome-extension:/)
+  // Playwright normally reports page focus even when the address bar has it.
+  const session = await ctx.newCDPSession(p)
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  assert.equal(await p.evaluate(() => document.hasFocus()), keys)
+  assert.equal(await p.evaluate(() => history.length), 1)
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -87,7 +95,14 @@ try {
       .evaluate((svg) => getComputedStyle(svg).fill),
     'rgb(213, 179, 241)',
   )
-  await page.locator('h1').click()
+  await key('w')
+  assert.equal(await page.getAttribute('[data-mode=sites]', 'aria-pressed'), 'true')
+  assert(await page.locator('#query').evaluate((input) => input === document.activeElement))
+  assert.equal(await page.inputValue('#query'), '')
+  await key('Escape')
+  await key('q')
+  assert.equal(await page.getAttribute('[data-mode=web]', 'aria-pressed'), 'true')
+  await key('Escape')
   const tabURL = page.url()
   for (const digit of '0123456789') await key(digit)
   assert.equal(page.url(), tabURL)
@@ -366,6 +381,8 @@ try {
   await key('d')
   assert.equal(await page.textContent('#tilePage'), '1 / 2')
   assert(await page.isHidden('#nextTiles kbd'))
+  const withoutKeys = await dashboard(false)
+  await withoutKeys.close()
   await click('#settings')
   await page.check('[name=keys]')
   await click('#preferences .primary')

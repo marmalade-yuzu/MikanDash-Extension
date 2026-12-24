@@ -112,8 +112,8 @@ const english = {
     'Backups include settings, local shortcuts, todos, notes and birthdays. Restoring replaces these items and leaves browser bookmarks unchanged.',
   导出备份: 'Export backup',
   恢复备份: 'Restore backup',
-  '页面获得焦点后，按 Q 或 / 搜索网页，按 W 查找网站，按 E 添加待办，配对后按 R 询问 T3。按 A 或 ← 查看上一页，按 D 或 → 查看下一页。按 Shift+Enter 在新标签页打开搜索结果，按 Esc 清空搜索框或关闭弹窗。':
-    'With the page focused, press Q or / for Web, W for Sites, E for Todo or R for T3 after pairing. Use A or ← for the previous page and D or → for the next. Shift+Enter opens search results in a new tab. Esc clears the search or closes a dialog.',
+  '开启快捷键后，新标签页会自动聚焦主页。按 Ctrl+L（Mac 上按 ⌘L）切换到地址栏。按 Q 或 / 搜索网页，按 W 查找网站，按 E 添加待办，配对后按 R 询问 T3。按 A 或 ← 查看上一页，按 D 或 → 查看下一页。按 Shift+Enter 在新标签页打开搜索结果，按 Esc 清空搜索框或关闭弹窗。':
+    'With shortcuts enabled, new tabs focus the dashboard. Press Ctrl+L (⌘L on Mac) for the address bar. Press Q or / for Web, W for Sites, E for Todo or R for T3 after pairing. Use A or ← for the previous page and D or → for the next. Shift+Enter opens search results in a new tab. Esc clears the search or closes a dialog.',
   关闭: 'Close',
   '操作失败，请稍后重试。': 'Something went wrong. Try again later.',
   '请填写此项。': 'Fill in this field.',
